@@ -1,5 +1,5 @@
 ---
-description: Run the official Graphify v0.9.115 knowledge graph workflow (/graphify build, query, path, explain, update, wiki, or MCP).
+description: Run the official Graphify v0.9.215 knowledge graph workflow (/graphify build, query, path, explain, update, wiki, or MCP).
 ---
 
 Load and follow the `graphify` skill (`.opencode/skills/graphify/SKILL.md` and its bundled `references/`) immediately.

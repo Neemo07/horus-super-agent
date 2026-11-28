@@ -100,7 +100,7 @@ if ($Harness -eq "opencode" -or $Harness -eq "all") {
   if ($Mode -eq "global" -and (Get-Command python -ErrorAction SilentlyContinue)) {
     python (Join-Path $Cfg "scripts/install_harness.py") --harness opencode-global --mode global --target-dir $Base
   }
-  Write-Host "Installed Horus v0.8.9 ($Mode) to $Base"
+  Write-Host "Installed Horus v0.9.2 ($Mode) to $Base"
 
   if (Get-Command python -ErrorAction SilentlyContinue) {
     python (Join-Path $Cfg "scripts/validate_horus.py")
@@ -126,9 +126,6 @@ if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
 }
 if (-not (Get-Command graphify -ErrorAction SilentlyContinue)) {
   Write-Host 'Note: Graphify CLI not found (AST knowledge graphs):  uv tool install --upgrade "graphifyy[mcp]"'
-}
-if (-not (Get-Command rea -ErrorAction SilentlyContinue)) {
-  Write-Host "Note: REA CLI not found (binary reverse engineering, optional):  npx -y rea-agents@latest setup"
 }
 if (Get-Command python -ErrorAction SilentlyContinue) {
   cmd /c "python -c ""import playwright"" >nul 2>&1"

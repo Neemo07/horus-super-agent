@@ -103,7 +103,7 @@ Batch `git diff`, `git status`, `plan.py verify`, and full reads of all modified
 ### Stage 1: Spec Fidelity, Scope Lock & Mechanical Proof Integrity
 - Verify every requirement in the Dispatch Packet is actually implemented (zero `// TODO` stubs, zero silently skipped edge cases, zero overclaiming in docs/comments).
 - Verify the worker did NOT edit files outside `OWNED_FILES`.
-- Verify every referenced symbol, header, file path, struct offset, and API exists on disk or in REA Evidence.
+- Verify every referenced symbol, header, file path, struct offset, and API exists on disk or in binary/decompilation evidence.
 - If `task_plan.md` exists, confirm zero `[x]` tasks are `UNPROVEN` via `plan.py verify`.
 - Verify tests assert real behavior and edge cases (reject test theater, vacuous mocks, or deleted/weakened assertions). Run available read-only typecheck/lint/test commands when claims are unverified.
 

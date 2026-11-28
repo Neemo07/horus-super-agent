@@ -1,22 +1,20 @@
 ---
 name: cpp20-win32-re
-description: "Port legacy Win32/x86 C++ and PE32/PE32+ binaries to clean modern C++20 (_WIN64) using REA/Ghidra evidence."
+description: "Port legacy Win32/x86 C++ and PE32/PE32+ binaries to clean modern C++20 (_WIN64) using Ghidra/IDA evidence."
 license: MIT
 compatibility: opencode, antigravity, dsh
 metadata:
-  source: https://github.com/morluto/rea
   version: "0.8.0-horus"
 ---
-# C++20 / Win32 Reverse Engineering & x86→x64 Reconstruction (REA)
+# C++20 / Win32 Reverse Engineering & x86→x64 Reconstruction
 
-Evidence-first reverse engineering and clean-room reconstruction for Windows PE32/PE32+ binaries, legacy MSVC C++ codebases, and Win32/DirectX engines using **REA (`morluto/rea`)** + Ghidra/IDA + Graphify + Horus Context Mode.
+Evidence-first reverse engineering and clean-room reconstruction for Windows PE32/PE32+ binaries, legacy MSVC C++ codebases, and Win32/DirectX engines using **Ghidra/IDA** + **Graphify** + **Horus Context Mode**.
 
-## 1. REA Tool Routing & Large-Tree Navigation
-Use REA whenever a claim depends on a shipped binary, decompilation, or runtime evidence. Skip REA for ordinary complete-source repos.
+## 1. Binary Evidence & Large-Tree Navigation
+Ground every binary claim in observed Ghidra/IDA decompilation, PE headers, or runtime traces.
 - **Zero-Engine Built-in PE Triage (run first):** `inspect_pe_imports`, `inspect_native_exports`, `inspect_pe_resources`, `inspect_pe_load_config`, `inspect_pe_certificates`, `inspect_binary_hardening`.
 - **Deep Static Decompilation (requires Ghidra / IDA / Hopper / Kuna):** `open_binary`, `trace_native_values` (static facts only — never claim runtime behavior from static analysis alone).
 - **Large Decompilation Trees & Build Logs:** Index decompiled trees with `graphify extract . --code-only` (`graphify query/path/explain`) and route huge disassembly dumps or MSVC warning logs through `ctx_search`/`ctx_execute` (`horus-context-mode`).
-- **CLI Fallback:** `rea` CLI or `npx -y rea-agents@latest <command> /abs/path/to/target --json`. Never auto-install Node/Java/Ghidra/IDA; diagnose missing engines via `rea doctor`.
 
 ## 2. MSVC C++ ABI & Binary Structure Recovery
 - **Calling Conventions:**
@@ -51,5 +49,5 @@ Use REA whenever a claim depends on a shipped binary, decompilation, or runtime 
 
 ## 4. Evidence & Golden-Vector Differential Verification Gate
 - **Observed Absence != Proof:** A missing PE import/export/security table is observed absence, not proof the binary never resolves APIs dynamically (`GetProcAddress` / ordinal).
-- **Zero Skeletons:** `// TODO` stubs and guessed magic numbers are banned. Every constant, Win32 flag, struct offset, and opcode must cite its source VA/RVA, REA Evidence ID, or official Win32 header.
+- **Zero Skeletons:** `// TODO` stubs and guessed magic numbers are banned. Every constant, Win32 flag, struct offset, and opcode must cite its source VA/RVA, decompilation reference, or official Win32 header.
 - **Differential Proof Gate:** Validate reconstructed parsers, crypto/compression routines, and state machines against golden input/output test vectors extracted from the original binary; compile clean with `/std:c++20 /W4 /WX /permissive-` (+ `/fsanitize=address` in Debug) or `-std=c++20 -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined`.

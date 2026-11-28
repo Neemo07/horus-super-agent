@@ -128,7 +128,7 @@ if [[ "$HARNESS" == "opencode" || "$HARNESS" == "all" ]]; then
   if [[ "$MODE" == "global" ]] && command -v python3 >/dev/null 2>&1; then
     python3 "$CFG/scripts/install_harness.py" --harness opencode-global --mode global --target-dir "$BASE"
   fi
-  echo "Installed Horus v0.8.9 ($MODE) to $BASE"
+  echo "Installed Horus v0.9.2 ($MODE) to $BASE"
 
   if command -v python3 >/dev/null 2>&1; then
     python3 "$CFG/scripts/validate_horus.py" || true
@@ -154,7 +154,5 @@ else
 fi
 command -v graphify >/dev/null 2>&1 || {
   echo 'Note: Graphify CLI not found (AST knowledge graphs):  uv tool install --upgrade "graphifyy[mcp]"'; }
-command -v rea >/dev/null 2>&1 || {
-  echo "Note: REA CLI not found (binary reverse engineering, optional):  npx -y rea-agents@latest setup"; }
 python3 -c "import playwright" >/dev/null 2>&1 || {
   echo "Note: 'webapp-testing' needs Playwright:  pip install playwright && python -m playwright install chromium"; }

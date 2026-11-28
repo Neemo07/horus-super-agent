@@ -48,6 +48,8 @@ REQUIRED_COMMANDS = [
     "portfolio.md",
     "modernize.md",
     "ocr-review.md",
+    "browser.md",
+    "re.md",
     "design.md",
     "craft.md",
     "partner.md",

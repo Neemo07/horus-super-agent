@@ -43,7 +43,7 @@ If `Custom per subagent` is chosen:
 ## DAG & File-Ownership Matrix
 | ID | Wave | Agent | Depends On | Owns Files | Verify Cmd |
 |----|------|-------|------------|------------|------------|
-| T1.1 | W1 | re-analyst | - | (read-only) | REA evidence |
+| T1.1 | W1 | re-analyst | - | (read-only) | binary/decompilation evidence |
 | T2.1 | W2 | c-engineer | T1.1 | src/parser.cpp, include/parser.hpp | ctest -R parser |
 | T2.2 | W2 | ui-gui-engineer | T1.1 | src/ui/panel.cpp | cmake --build build |
 ```

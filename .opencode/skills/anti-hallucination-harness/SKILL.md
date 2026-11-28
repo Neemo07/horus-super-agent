@@ -12,7 +12,7 @@ metadata:
 Derived from DeepSeek's `dsh-superagent-prototype` and mechanically enforced by `planning-with-evidence` (`plan.py`) and Horus's Model-Agnostic Reasoning Amplifier.
 
 ## 1. Grounding & Mechanical Proof Rules
-- **No Unverified Symbols:** Never reference a function, struct, offset, macro, enum, CLI flag, or header unless you observed it in `read`, `grep`, `graphify-out/graph.json`, REA Evidence, or compiler/tool output in this session.
+- **No Unverified Symbols:** Never reference a function, struct, offset, macro, enum, CLI flag, or header unless you observed it in `read`, `grep`, `graphify-out/graph.json`, decompilation evidence, or compiler/tool output in this session.
 - **Absence Is Not Evidence (False-Negative Search Guard):** Never trust an empty `grep` or log query without verifying the command actually ran cleanly (use `git grep`, quote glob patterns like `--include='*.py'`, never pipe stderr into grep, and run a known-present control check before claiming something is absent).
 - **No Phantom Completion:** Never say "builds cleanly", "tests pass", or tick `[x]` by hand. Use `plan.py done <id> --run "<cmd>"` (or `--file <path>` with SHA-256 verification) so exit code `0` and stdout/stderr are stored in `evidence/`, and run `plan.py verify` (or `verify --rerun`) before declaring completion.
 - **Check Runtime Logs, Not Just Exit Code 0:** For running services, daemons, or UIs, inspect real logs/browser console via `ctx_search` (`reverse: true`) or `ctx_execute` when `horus-context-mode` is active — never dump megabytes of raw logs into chat context.

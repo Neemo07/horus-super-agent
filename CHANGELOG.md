@@ -1,3 +1,31 @@
+## [0.9.2] - 2026-11-28
+
+### Added — HorusREA (`horusrea`) — Zero-MCP CLI Reverse Engineering, Zero Bloat, Zero Overlap
+- **New Skill (`horusrea`, 93c description vs. 370c upstream; 45 skills = 5,187 chars <= 5,200c cap):**
+  - Pure-CLI, zero-MCP reverse engineering across **24 targets** (PE, ELF, Mach-O, Electron `app.asar`, web bundles/source maps, Hermes/bytenode, Go, Rust, .NET/Unity/IL2CPP, Python/PyInstaller/Nuitka, Java/Kotlin, Android APK, iOS IPA, Flutter, Tauri/Wails, WASM, Protobuf/gRPC/GraphQL, SQLite, plist/nib/car, pcap/HAR, firmware, websites, running apps) with built-in Python 3 fallbacks (entropy `>7.2`, UTF-16LE string scan, `plistlib`, `.pyc` `marshal`/`dis`).
+  - Kept `SKILL.md` lean with the 6 batched one-call First Moves, core traps (copy-first, `rg -uu`, no raw `cat`, versioned-symbol `sort -u`, Windows UTF-16LE, `[seen]`/`[inferred]`/`[unknown]` evidence discipline), and moved the complete 24-row Target Router, speed patterns, crypto magic constants, Python one-liners, and install hints to `references/target-router.md` (zero duplicate reference names).
+  - Added **Horus Super-Upgrades** for OpenCode / Antigravity / DeepSeek Harness: `horus-context-mode` (`ctx_search`/`ctx_execute`) paging for large disassembly/extracted trees, `graphify extract --code-only` for >15-file extracted trees, `plan.py done --run` differential rebuild proof, tri-harness tool-install consent gate (`question` tool in OpenCode), and `horus-browser` handoff for live web/Electron runtime inspection.
+  - Added an explicit **Zero-Overlap Routing Boundary** separating `horusrea` (fast CLI triage, no MCP) from `cpp20-win32-re` (deep MSVC ABI & x86→x64 C++20 porting), `security-audit` (defensive AppSec/CWE), and `horus-browser` (live CDP/BiDi browser automation).
+  - Added `/re` slash command (20 commands total) and wired `horusrea` into `re-analyst.md`, `c-engineer.md`, and `horus.md` (`REVERSE-ENGINEERING` pipeline).
+- **Tests:** Added `test_v092_horusrea_integration` (47/47 unit tests passing) and updated `validate_horus.py` (`re.md`).
+
+## [0.9.1] - 2026-11-28
+
+### Added — Horus Browser (`horus-browser` v0.45.0) — Zero Bloat, Zero Overlap, Tri-Harness Ready
+- **New Skill (`horus-browser`, 113c description vs. 796c upstream; 44 skills = 5,094 chars <= 5,200c cap):**
+  - Replaced Claude-only frontmatter (`hidden: true`, `allowed-tools: Bash(...)`) with tri-harness `compatibility: opencode, antigravity, dsh` and compressed the bloated 796c description by 86%.
+  - Embedded the worktree-isolated session loop (`session id --scope worktree` + `open` → `snapshot -i` → `@eN` → `wait` → `close`) directly in `SKILL.md` so agents don't burn an extra shell call on every task, while preserving live `horus-browser skills get <name>` discovery.
+  - Added an explicit **Zero-Overlap Routing Table** separating `horus-browser` from `webapp-testing` (committed Playwright CI tests), `agent-reach` (read-only API/platform extraction), and `modern-web-guidance` (native HTML/CSS/JS specs — skipped duplicate `skill-data/modern-web-guidance`).
+  - Added `horus-context-mode` (`ctx_search`/`ctx_execute`) paging, WebMCP prompt-injection trust boundaries, OpenCode `question` consent gate (`header: "Browser"`), opt-in commented `"horus-browser"` MCP block in `opencode.jsonc`, and 2 progressive-disclosure references (`browser-workflows.md`, `browser-security-and-mcp.md`).
+  - Added `/browser` command (19 commands total) and wired `horus-browser` into `web-engineer.md` and `ui-gui-engineer.md`.
+- **Tests:** Added `test_v091_horus_browser_integration` (46/46 unit tests passing).
+
+## [0.9.0] - 2026-11-28
+
+### Removed — `reverse-engineer-anything` (REA) Skill & References
+- Removed `.opencode/skills/reverse-engineer-anything/` and cleaned all REA skill/CLI/MCP references across `re-analyst.md`, `c-engineer.md`, `horus.md`, `reviewer.md`, `cpp20-win32-re`, `anti-hallucination-harness`, `subagent-driven-dev`, `opencode.jsonc`, `install.ps1`, `install.sh`, `README.md`, `SKILLS.md`, and `tests/test_horus.py`.
+- Catalog is now **43 zero-bloat skills / 4,981 chars total** (219 chars headroom below 5,200c, max 132c).
+
 ## [0.8.9] - 2026-11-27
 
 ### Fixed — README Badges, Anchor & Counts Sync + Final Verification

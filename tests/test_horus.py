@@ -272,7 +272,7 @@ class TestValidateHorus(unittest.TestCase):
         self.assertIn("Parallel-first execution", agents_md)
         self.assertIn("4-Layer Memory", agents_md)
         horus_md = (REPO_ROOT / ".opencode" / "agents" / "horus.md").read_text(encoding="utf-8")
-        self.assertIn("v0.8.9", horus_md)
+        self.assertIn("v0.9.2", horus_md)
         self.assertIn("Parallel-first discovery", horus_md)
         self.assertIn("horus-memory", horus_md)
         reviewer_md = (REPO_ROOT / ".opencode" / "agents" / "reviewer.md").read_text(encoding="utf-8")
@@ -293,7 +293,7 @@ class TestValidateHorus(unittest.TestCase):
             self.assertIn("HORUS VALIDATION PASSED (antigravity/project)", r1.stdout)
             self.assertTrue((proj / "GEMINI.md").exists())
             self.assertTrue((proj / ".agents" / "rules" / "horus.md").exists())
-            self.assertEqual(len(list((proj / ".agents" / "workflows").glob("*.md"))), 18)
+            self.assertEqual(len(list((proj / ".agents" / "workflows").glob("*.md"))), 20)
             mcp = json.loads((proj / ".agents" / "mcp_config.json").read_text(encoding="utf-8"))
             self.assertIn("horus-context-mode", mcp["mcpServers"])
 
@@ -769,13 +769,12 @@ class TestHorusTodo(unittest.TestCase):
 
 
     def test_v080_core_skills_upgraded_cleanly(self):
-        """v0.8.9: Verify all 8 upgraded core Horus skills keep valid frontmatter and key additions."""
+        """v0.9.2: Verify all 8 upgraded core Horus skills keep valid frontmatter and key additions."""
         expected_markers = {
             "anti-hallucination-harness": ["False-Negative Search Guard", "ctx_search", "4-Line Pre-Edit Contract"],
             "native-gui-architecture": ["DWMWA_USE_IMMERSIVE_DARK_MODE", "WM_DPICHANGED", "D2DERR_RECREATE_TARGET"],
             "planning-with-evidence": ["SHA-256", "memory_handoff_begin", "os.replace"],
             "modern-c-mastery": ["SIZE_MAX", "/fsanitize=address", "libFuzzer"],
-            "reverse-engineer-anything": ["OBSERVED", "INFERRED", "graphify"],
             "cpp20-win32-re": ["SetWindowLongPtr", "<intrin.h>", "uintptr_t"],
             "subagent-driven-dev": ["variant: high", "parentID", "INVARIANTS"],
             "horus-foundry": ["--runner", "--variant high", "HORUS_FOUNDRY_VARIANT=high", "antigravity"],
@@ -790,10 +789,10 @@ class TestHorusTodo(unittest.TestCase):
             self.assertEqual(meta["name"], skill)
             self.assertLessEqual(len(meta["description"]), 150, f"{skill} description > 150c")
             for m in markers:
-                self.assertIn(m, raw, f"{skill} missing v0.8.9 marker: {m}")
+                self.assertIn(m, raw, f"{skill} missing v0.9.2 marker: {m}")
 
     def test_v082_batch2_skills_upgraded_cleanly(self):
-        """v0.8.9: Verify all 10 Batch-2 upgraded Horus skills keep valid frontmatter and key additions."""
+        """v0.9.2: Verify all 10 Batch-2 upgraded Horus skills keep valid frontmatter and key additions."""
         expected_markers = {
             "security-audit": ["OBSERVED", "THEORETICAL", "audit-report-format.md"],
             "ui-ux-design-systems": ["margin-inline", "clamp(", "WCAG 2.2 AA"],
@@ -816,10 +815,10 @@ class TestHorusTodo(unittest.TestCase):
             self.assertEqual(meta["name"], skill)
             self.assertLessEqual(len(meta["description"]), 150, f"{skill} description > 150c")
             for m in markers:
-                self.assertIn(m, raw, f"{skill} missing v0.8.9 marker: {m}")
+                self.assertIn(m, raw, f"{skill} missing v0.9.2 marker: {m}")
 
     def test_v083_all_42_skills_upgraded_cleanly(self):
-        """v0.8.9: Verify all 24 Batch-3 upstream/router skills include Horus Super-Upgrade gates and valid frontmatter."""
+        """v0.9.2: Verify all 24 Batch-3 upstream/router skills include Horus Super-Upgrade gates and valid frontmatter."""
         batch3 = [
             "brainstorming", "systematic-debugging", "test-driven-development",
             "using-git-worktrees", "finishing-a-development-branch", "writing-skills",
@@ -841,7 +840,7 @@ class TestHorusTodo(unittest.TestCase):
             self.assertIn("## Horus Super-Upgrade", raw, f"{skill} missing Horus Super-Upgrade section")
 
     def test_v084_taskmaster_promax_integration(self):
-        """v0.8.9: Verify TaskMasterProMax upgraded dashboard, Foundry loop presets, RPG method, bridge, and zero catalog bloat."""
+        """v0.9.2: Verify TaskMasterProMax upgraded dashboard, Foundry loop presets, RPG method, bridge, and zero catalog bloat."""
         # 1. Upgraded dashboard files + /portfolio command
         for f in ("server.mjs", "model.mjs", "index.html", "app.mjs", "styles.css", "demo.mjs"):
             self.assertTrue((REPO_ROOT / ".opencode" / "dashboard" / f).exists(), f"Missing dashboard/{f}")
@@ -882,7 +881,7 @@ class TestHorusTodo(unittest.TestCase):
 
 
     def test_v086_modern_web_guidance_integration(self):
-        """v0.8.9: Verify modern-web-guidance skill, offline references, /modernize command, agent wiring, and <=5200c catalog cap."""
+        """v0.9.2: Verify modern-web-guidance skill, offline references, /modernize command, agent wiring, and <=5200c catalog cap."""
         mwg = REPO_ROOT / ".opencode" / "skills" / "modern-web-guidance"
         raw = (mwg / "SKILL.md").read_text(encoding="utf-8")
         import yaml
@@ -898,12 +897,13 @@ class TestHorusTodo(unittest.TestCase):
             self.assertIn("modern-web-guidance", (REPO_ROOT / ".opencode" / "agents" / ag).read_text(encoding="utf-8"))
         # Verify total catalog stays <= 5200 chars across all 43 skills
         all_skills = sorted((REPO_ROOT / ".opencode" / "skills").glob("*/SKILL.md"))
-        self.assertEqual(len(all_skills), 44)
+        self.assertEqual(len(all_skills), 45)
+        self.assertFalse((REPO_ROOT / ".opencode" / "skills" / "reverse-engineer-anything").exists())
         total_chars = sum(len(yaml.safe_load(s.read_text(encoding="utf-8")[4:s.read_text(encoding="utf-8").index("\n---\n", 4)])["description"]) for s in all_skills)
         self.assertLessEqual(total_chars, 5200, f"Catalog exceeded 5200c: {total_chars}")
 
     def test_v088_open_code_review_integration(self):
-        """v0.8.9: Verify unified open-code-review skill, review_pr.py, V1/V2 plugin, /ocr-review command, and <=5200c cap."""
+        """v0.9.2: Verify unified open-code-review skill, review_pr.py, V1/V2 plugin, /ocr-review command, and <=5200c cap."""
         ocr = REPO_ROOT / ".opencode" / "skills" / "open-code-review"
         raw = (ocr / "SKILL.md").read_text(encoding="utf-8")
         import yaml
@@ -919,7 +919,49 @@ class TestHorusTodo(unittest.TestCase):
         self.assertTrue((REPO_ROOT / ".opencode" / "commands" / "ocr-review.md").exists())
         self.assertIn("open-code-review", (REPO_ROOT / ".opencode" / "agents" / "reviewer.md").read_text(encoding="utf-8"))
         all_skills = sorted((REPO_ROOT / ".opencode" / "skills").glob("*/SKILL.md"))
-        self.assertEqual(len(all_skills), 44)
+        self.assertEqual(len(all_skills), 45)
+        total_chars = sum(len(yaml.safe_load(s.read_text(encoding="utf-8")[4:s.read_text(encoding="utf-8").index("\n---\n", 4)])["description"]) for s in all_skills)
+        self.assertLessEqual(total_chars, 5200, f"Catalog exceeded 5200c: {total_chars}")
+
+    def test_v091_horus_browser_integration(self):
+        """v0.9.2: Verify horus-browser skill, references, /browser command, agent wiring, and <=5200c catalog cap."""
+        hb = REPO_ROOT / ".opencode" / "skills" / "horus-browser"
+        raw = (hb / "SKILL.md").read_text(encoding="utf-8")
+        import yaml
+        meta = yaml.safe_load(raw[4:raw.index("\n---\n", 4)])
+        self.assertEqual(meta["name"], "horus-browser")
+        self.assertLessEqual(len(meta["description"]), 150)
+        self.assertNotIn("hidden: true", raw)
+        for marker in ("session id --scope worktree", "snapshot -i", "Zero-Overlap", "ctx_search", "WebMCP"):
+            self.assertIn(marker, raw)
+        self.assertTrue((hb / "references" / "browser-workflows.md").exists())
+        self.assertTrue((hb / "references" / "browser-security-and-mcp.md").exists())
+        self.assertTrue((REPO_ROOT / ".opencode" / "commands" / "browser.md").exists())
+        for ag in ("web-engineer.md", "ui-gui-engineer.md"):
+            self.assertIn("horus-browser", (REPO_ROOT / ".opencode" / "agents" / ag).read_text(encoding="utf-8"))
+        all_skills = sorted((REPO_ROOT / ".opencode" / "skills").glob("*/SKILL.md"))
+        self.assertEqual(len(all_skills), 45)
+        total_chars = sum(len(yaml.safe_load(s.read_text(encoding="utf-8")[4:s.read_text(encoding="utf-8").index("\n---\n", 4)])["description"]) for s in all_skills)
+        self.assertLessEqual(total_chars, 5200, f"Catalog exceeded 5200c: {total_chars}")
+
+    def test_v092_horusrea_integration(self):
+        """v0.9.2: Verify horusrea CLI-only RE skill, target-router reference, /re command, agent wiring, and <=5200c cap."""
+        hr = REPO_ROOT / ".opencode" / "skills" / "horusrea"
+        raw = (hr / "SKILL.md").read_text(encoding="utf-8")
+        import yaml
+        meta = yaml.safe_load(raw[4:raw.index("\n---\n", 4)])
+        self.assertEqual(meta["name"], "horusrea")
+        self.assertLessEqual(len(meta["description"]), 150)
+        for marker in ("Zero-Overlap", "rg -uu", "UTF-16LE", "[seen]", "ctx_search", "target-router.md"):
+            self.assertIn(marker, raw)
+        router = (hr / "references" / "target-router.md").read_text(encoding="utf-8")
+        for target in ("Electron", "Mach-O", "ELF", "PE", "Android APK", "Flutter", "WASM", "Firmware"):
+            self.assertIn(target, router)
+        self.assertTrue((REPO_ROOT / ".opencode" / "commands" / "re.md").exists())
+        for ag in ("re-analyst.md", "c-engineer.md", "horus.md"):
+            self.assertIn("horusrea", (REPO_ROOT / ".opencode" / "agents" / ag).read_text(encoding="utf-8"))
+        all_skills = sorted((REPO_ROOT / ".opencode" / "skills").glob("*/SKILL.md"))
+        self.assertEqual(len(all_skills), 45)
         total_chars = sum(len(yaml.safe_load(s.read_text(encoding="utf-8")[4:s.read_text(encoding="utf-8").index("\n---\n", 4)])["description"]) for s in all_skills)
         self.assertLessEqual(total_chars, 5200, f"Catalog exceeded 5200c: {total_chars}")
 
