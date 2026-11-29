@@ -1,6 +1,6 @@
 ---
 name: vibe-spec-plan
-description: "Convert PRD.md into a phased IMPLEMENTATION_PLAN.md and Horus task_plan.md with boundaries, security, and dependency rules."
+description: "Convert PRD.md into IMPLEMENTATION_PLAN.md and Horus task_plan.md with boundaries, security, and dependencies."
 license: MIT
 compatibility: opencode, antigravity, dsh, claude-code, codex
 metadata:

@@ -1,6 +1,6 @@
 ---
 name: horus-todo
-description: "Git-tracked .todo.md checklist with AI requirement analysis, plan.py promotion, and live local sidebar (scripts/horus_todo.py)."
+description: "Git-tracked .todo.md checklist with AI analysis, plan.py promotion, and live sidebar (scripts/horus_todo.py)."
 license: MIT
 compatibility: opencode, antigravity, dsh
 metadata:

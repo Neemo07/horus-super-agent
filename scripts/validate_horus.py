@@ -50,6 +50,8 @@ REQUIRED_COMMANDS = [
     "ocr-review.md",
     "browser.md",
     "re.md",
+    "diagnose.md",
+    "humanize.md",
     "design.md",
     "craft.md",
     "partner.md",
@@ -179,6 +181,7 @@ def validate_python_scripts(root: Path, skills_dir: Path, fail) -> None:
     py_targets = [
         skills_dir / "planning-with-evidence" / "scripts" / "plan.py",
         skills_dir / "webapp-testing" / "scripts" / "with_server.py",
+        skills_dir / "anti-ai-slop-writing" / "scripts" / "check_slop.py",
         root / "scripts" / "sync_upstream.py",
         root / "scripts" / "validate_horus.py",
         root / "scripts" / "migrate-opencode-db.py",

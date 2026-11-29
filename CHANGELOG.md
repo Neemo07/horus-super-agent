@@ -1,3 +1,30 @@
+## [0.9.5] - 2026-11-29
+
+### Changed — `anti-ai-slop-writing` Enabled Always-On Across All 3 Harnesses
+- Promoted the core **Always-On Anti-AI-Slop Writing** directive into `AGENTS.md` (Section 2 & Section 7) and `.opencode/agents/horus.md` (Section 0), so it activates silently on every session and written artifact across **OpenCode** (`AGENTS.md` + `horus.md`), **Google Antigravity** (`.agents/rules/horus.md` `always_on` + `GEMINI.md`), and **DeepSeek Harness** (`AGENTS.md` / `$DSH_HOME/AGENTS.md`).
+- Updated `anti-ai-slop-writing` description to mark `ALWAYS ON:` (99c; 46 skills = **5,083 / 5,200 chars**, `117c` headroom).
+- **Tests:** Added `test_v095_anti_ai_slop_always_on_all_harnesses` (50/50 unit tests passing).
+
+## [0.9.4] - 2026-11-29
+
+### Added — `anti-ai-slop-writing` + `/humanize` + `check_slop.py` (Zero Bloat, Zero Overlap, Tri-Harness Ready)
+- **New Skill (`anti-ai-slop-writing`, 94c description vs. 444c upstream; 46 skills = 5,078 chars <= 5,200c cap, max 122c):**
+  - Fixed the missing upstream `references/banned-words.md` dependency by authoring a full 4-tier English + Arabic banned-words, banned-phrases, and concrete-replacements reference.
+  - Bundled a zero-dependency mechanical prose linter (`scripts/check_slop.py --mode prose|email|plain|social|docs [--json]`) that checks banned EN/AR words & phrases, em-dash/exclamation/ellipsis budgets, uniform sentence lengths, parataxis, passive constructions, and plain-text/social formatting violations.
+  - Added an explicit **Zero-Overlap Routing Boundary** separating `anti-ai-slop-writing` from `writing-skills` (SKILL.md authoring), `engineering-craft` (specs/PRs/agent docs), `docx`/`pdf`/`pptx` (binary layout), and `anti-hallucination-harness` (source grounding), plus OpenCode `question` voice calibration when public voice is unclear.
+  - Added `/humanize` slash command (22 commands total) and tightened 10 existing skill descriptions (~115c saved) so all 46 skills stay cleanly under the 5,200-char catalog cap.
+- **Tests:** Added `test_v094_anti_ai_slop_writing_integration` (49/49 unit tests passing) and updated `validate_horus.py` (`humanize.md` + `check_slop.py` AST check).
+
+## [0.9.3] - 2026-11-29
+
+### Improved — `diagnosing-bugs` Upgraded In Place for OpenCode / Antigravity / DeepSeek Harness (Zero Duplicate, Zero Bloat)
+- **Zero Duplicate & Zero Catalog Bloat (+0 chars; stays at 45 skills = 5,187 chars <= 5,200c cap):**
+  - Instead of adding a duplicate top-level `diagnosing-bugs` skill, upgraded the canonical `.opencode/skills/engineering-craft/references/diagnosing-bugs/SKILL.md` playbook in place (tri-harness frontmatter `compatibility: opencode, antigravity, dsh`, 117c description).
+  - Added an explicit **Zero-Overlap Routing Boundary** separating `diagnosing-bugs` (engineered tight red-capable feedback loop, delta-debugging minimisation, 3–5 ranked falsifiable hypotheses, tagged `[DEBUG-xxxx]` probes, seam regression test, verified cleanup) from `systematic-debugging` (general root-cause protocol, backward call-stack tracing, defense-in-depth, condition-based waiting), `speed-engineer`, and `horus-browser`.
+  - Upgraded all 6 phases for Horus & OpenCode: `horus-browser --session` for UI repro, `horus-context-mode` tail-first `ctx_search` for large logs/HARs, OpenCode native `question` tool (`header: "Repro Loop"`) when no repro loop can be built, `graphify query/path/explain` after Phase 1, delta-debugging binary-search minimisation, Hard 2-Strike Diagnosis Reset, statistical perf benchmarking + `git bisect run`, mechanical `plan.py done --run` closure, `git grep -n '\[DEBUG-'` cleanup gate, and `findings.md` / `horus-memory` root-cause capture.
+  - Added direct `/diagnose` slash command (21 commands total) and cross-linked `systematic-debugging/SKILL.md` → `engineering-craft/references/diagnosing-bugs/SKILL.md`.
+- **Tests:** Added `test_v093_diagnosing_bugs_upgrade` (48/48 unit tests passing) and updated `validate_horus.py` (`diagnose.md`).
+
 ## [0.9.2] - 2026-11-28
 
 ### Added — HorusREA (`horusrea`) — Zero-MCP CLI Reverse Engineering, Zero Bloat, Zero Overlap

@@ -1,6 +1,6 @@
 ---
 name: vibe-scoped-build
-description: "Disciplined single-task incremental implementation: focused <=30-line functions, root-cause fixes, zero AI slop, clean checkpoints."
+description: "Single-task incremental builds: <=30-line functions, root-cause fixes, zero AI slop, clean checkpoints."
 license: MIT
 compatibility: opencode, antigravity, dsh, claude-code, codex
 metadata:

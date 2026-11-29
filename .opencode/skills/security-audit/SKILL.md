@@ -1,6 +1,6 @@
 ---
 name: security-audit
-description: "Defensive AppSec & hardening audit: OWASP/API/Auth/RLS, C/C++ mitigations & libFuzzer, CI/CD & supply-chain CWE remediation."
+description: "Defensive AppSec audit: OWASP/API/Auth/RLS, C/C++ mitigations & libFuzzer, CI/CD & supply-chain CWE fixes."
 license: MIT
 compatibility: opencode, antigravity, dsh
 metadata:

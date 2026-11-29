@@ -1,6 +1,6 @@
 ---
 name: vibe
-description: "Master 7-stage Vibe Engineering router (/vibe): specs before code, interactive question polls, scoped builds, critique, launch gate."
+description: "7-stage Vibe Engineering router (/vibe): specs before code, question polls, scoped builds, critique, launch gate."
 license: MIT
 compatibility: opencode, antigravity, dsh, claude-code, codex
 metadata:

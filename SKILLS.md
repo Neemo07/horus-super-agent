@@ -1,4 +1,4 @@
-# Skill Provenance (v0.9.2 — 45 zero-bloat skills)
+# Skill Provenance (v0.9.5 — 46 zero-bloat skills)
 
 "verbatim" = byte-identical to the source. "full merged + Horus polls" = full upstream skill + bundled templates/handbooks upgraded with OpenCode's native `question` tool poll workflow. "offline edition" = re-authored, condensed, works with no network; replace with exact upstream using `python scripts/sync_upstream.py` (needs git + network).
 
@@ -25,5 +25,6 @@
 | Horus originals (8) | this project | `subagent-driven-dev` upgraded with native OpenCode `question` polls & `DECISION_OPTIONS` escalation |
 | `modern-web-guidance` + `/modernize` | GoogleChrome/modern-web-guidance (Apache-2.0) | **Horus zero-bloat edition** — 112c description, CLI `search`/`retrieve`/`legacy-scan`, Context Mode paging, Baseline fallback policy, offline `platform-cheatsheet.md` & `legacy-modernization.md` |
 | `open-code-review` + `/ocr-review` | alibaba/open-code-review (Apache-2.0) | **Horus unified edition** — merges native + delegate (112c desc vs 868c upstream), bundled `scripts/review_pr.py`, dual OpenCode V1/V2 plugin (`references/opencode-plugin/open-code-review.ts`), `native-and-pr.md` & `delegate-mode.md` |
+| `anti-ai-slop-writing` + `/humanize` | Anti-AI-Slop Writing v2 | **Horus zero-bloat edition** — 94c desc (vs 444c upstream), tri-harness (OpenCode/Antigravity/DSH), complete EN+AR `references/banned-words.md`, bundled zero-dep `scripts/check_slop.py` mechanical linter, platform modes (`prose`/`email`/`plain`/`social`/`docs`), zero overlap with `writing-skills` & `docx` |
 | `horusrea` + `/re` | HorusREA (MIT) | **Horus zero-bloat edition** — 93c desc (vs 370c upstream), tri-harness (OpenCode/Antigravity/DSH), 6 batched one-call first moves + full 24-target CLI router in `references/target-router.md`, `horus-context-mode` & `graphify` integration, zero MCP, zero overlap with `cpp20-win32-re` |
 | `horus-browser` + `/browser` | horus-browser v0.45.0 (Apache-2.0) | **Horus zero-bloat edition** — 113c desc (vs 796c upstream), tri-harness frontmatter, worktree `--session` isolation, Context Mode paging, WebMCP trust boundaries, `browser-workflows.md` & `browser-security-and-mcp.md` |

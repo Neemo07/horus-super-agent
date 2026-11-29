@@ -1,6 +1,6 @@
 ---
 name: horus-foundry
-description: "Orchestrate parallel background OpenCode agents via Linear state machine and isolated git worktrees (scripts/horus_foundry.py)."
+description: "Parallel background OpenCode agents via Linear state machine & git worktrees (scripts/horus_foundry.py)."
 license: MIT
 compatibility: opencode, antigravity, dsh
 metadata:

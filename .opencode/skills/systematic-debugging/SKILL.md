@@ -281,6 +281,7 @@ These techniques are part of systematic debugging and available in this director
 - **`root-cause-tracing.md`** - Trace bugs backward through call stack to find original trigger
 - **`defense-in-depth.md`** - Add validation at multiple layers after finding root cause
 - **`condition-based-waiting.md`** - Replace arbitrary timeouts with condition polling
+- **`/diagnose` (`engineering-craft/references/diagnosing-bugs/SKILL.md`)** - Full 6-phase feedback-loop, delta-minimisation, 3–5 ranked falsifiable hypotheses, `[DEBUG-xxxx]` probe, and perf-bisection playbook for hard/flaky bugs
 ---
 
 ## Horus Super-Upgrade (`xhigh` Falsification & 2-Strike Circuit Breaker)

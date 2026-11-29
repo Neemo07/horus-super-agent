@@ -1,6 +1,6 @@
 ---
 name: modern-c-mastery
-description: "Modern C11/C17/C23 engineering: arena allocators, UB elimination, strict compiler hardening flags, and sanitizer verification."
+description: "Modern C11/C17/C23: arena allocators, UB elimination, strict hardening flags, and sanitizer verification."
 license: MIT
 compatibility: opencode, antigravity, dsh
 metadata:

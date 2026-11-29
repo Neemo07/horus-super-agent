@@ -1,6 +1,6 @@
 ---
 name: horus-next-steps
-description: "Primary-agent-only end-of-turn momentum: 2-4 state-aware continuations (plan.py/git/Graphify) in a native OpenCode question poll."
+description: "Primary-agent end-of-turn momentum: 2-4 state-aware continuations (plan.py/git/Graphify) in a question poll."
 license: MIT
 compatibility: opencode, antigravity, dsh
 metadata:

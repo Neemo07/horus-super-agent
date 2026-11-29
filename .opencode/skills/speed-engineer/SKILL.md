@@ -1,6 +1,6 @@
 ---
 name: speed-engineer
-description: "S/M/L web performance sizing & quick audit: indexes, N+1, pagination, caching, skeletons (triggers: slow, بطيء, تقيل, بيهنج, سرّع)."
+description: "S/M/L web perf audit: indexes, N+1, pagination, caching, skeletons (slow, بطيء, تقيل, بيهنج, سرّع)."
 ---
 
 # Speed Engineer: build apps that stay fast with real users
