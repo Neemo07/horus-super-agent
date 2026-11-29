@@ -1,3 +1,12 @@
+## [0.9.8] - 2026-11-29
+
+### Improved — Merged `decomp.anything` into `horusrea` (2-Lane Unified RE Hub — +0 New Skills, Zero Overlap)
+- **Zero Duplicate & Zero Catalog Bloat (48 skills = 5,166 chars <= 5,200c cap, 34c headroom, max 115c):**
+  - Merged `giveen/decomp.anything`'s byte-exact matching decompilation capabilities directly into `.opencode/skills/horusrea/` instead of adding duplicate `decompile` / `investigate` top-level skills (saving ~569c of catalog bloat and eliminating overlap with `horusrea` and `diagnosing-bugs`).
+  - Structured `horusrea` into **Lane 1** (default zero-MCP CLI triage across 24 targets via `references/target-router.md`) and **Lane 2** (byte-exact matching decompilation via `references/matching-decomp.md` + 20 deduplicated arch/compiler guides in `references/decomp-guides/`: x86/MSVC, C++, structs, data, objdiff, fork, similarity, naming, m2c, MIPS, PPC, ARM/Thumb, AArch64, KMC GCC, IDO, MWCC, agbcc, N64, PS1, PS2 — stripping redundant `rea.md` & `analysis.md`).
+  - Added opt-in commented `"decomp"` local MCP (`["decomp", "mcp"]`) to `opencode.jsonc` and `adapters/dsh/cordis.patch.yml`, OpenCode `question` legal-ownership & install consent gates, updated `/re` command and `re-analyst.md`.
+- **Tests:** Added `test_v098_horusrea_decomp_merge` (53/53 unit tests passing).
+
 ## [0.9.7] - 2026-11-29
 
 ### Added — `diagram-design` v2.6 + `/diagram` — 52 Editorial HTML+SVG Diagram Types (Zero Bloat, Zero Overlap)

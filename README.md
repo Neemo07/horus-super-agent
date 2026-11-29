@@ -9,7 +9,7 @@
 Specs before code · File-locked parallel subagents · Mechanical proof-gated task closure · 4-layer zero-overlap memory · Zero catalog bloat.
 
 [![CI](https://github.com/Neemo07/horus-super-agent/actions/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-0.9.7-00d4aa?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.9.8-00d4aa?style=flat-square)](CHANGELOG.md)
 [![Harnesses](https://img.shields.io/badge/Harnesses-OpenCode%20%7C%20Antigravity%20%7C%20DSH-6e56cf?style=flat-square)](#standalone-global-install-recommended--works-for-every-app)
 [![Skills](https://img.shields.io/badge/skills-48%20zero--bloat-3b82f6?style=flat-square)](SKILLS.md)
 [![Agents](https://img.shields.io/badge/agents-1%20orchestrator%20%2B%206%20specialists-8b5cf6?style=flat-square)](#the-7-agents)
@@ -45,7 +45,7 @@ Horus makes those failure modes structurally hard — across **OpenCode (V1/V2)*
 | **Hand-ticked "done"** | `plan.py done <id> --run "<cmd>"` requires exit code `0` and writes SHA-256 / log proofs to `evidence/`; hand-edited `[x]` fails `plan.py verify` as `UNPROVEN` |
 | **Context window drift & bloat** | 4-layer stack: `graphify` AST queries + `horus-context-mode` SQLite FTS5 sandbox + `horus-memory` wiki + `HANDOFF.md` |
 | **Parallel edit collisions** | Every wave task declares `OWNED_FILES`; only strictly disjoint file sets execute concurrently |
-| **Skill catalog bloat & overlap** | Hard mechanical cap enforced by `validate_horus.py`: every skill description ≤ 150 chars (`5,159` chars total across 44 skills), **0** duplicate sub-playbooks |
+| **Skill catalog bloat & overlap** | Hard mechanical cap enforced by `validate_horus.py`: every skill description ≤ 150 chars (`5,166` chars total across 44 skills), **0** duplicate sub-playbooks |
 | **Sycophantic self-review** | Read-only `reviewer` runs deterministic linters/typecheckers/tests (`mypy`, `ruff`, `bandit`, `semgrep`, `pytest`, `tsc`, `playwright`) and returns `PASS`/`FAIL` with `file:line` evidence |
 | **Bureaucratic friction on simple tasks** | Smart autonomy executes clear, scoped existing-repo tasks directly and reserves interactive polls for greenfield kickoffs, architectural forks, and destructive actions |
 
@@ -182,7 +182,7 @@ Horus separates code topology, cross-session memory, ephemeral log sandboxing, a
 
 | Layer | Skill / Engine | Responsibility | Storage & Concurrency |
 | :--- | :--- | :--- | :--- |
-| **1. Codebase Topology** | `graphify` (`graphifyy` v0.9.715) | Static AST graph: symbols, callers, god nodes, shortest paths, blast radius | `<repo>/graphify-out/graph.json` (per-repo, 0 LLM tokens via `--code-only`) |
+| **1. Codebase Topology** | `graphify` (`graphifyy` v0.9.815) | Static AST graph: symbols, callers, god nodes, shortest paths, blast radius | `<repo>/graphify-out/graph.json` (per-repo, 0 LLM tokens via `--code-only`) |
 | **2. Cross-Session Memory** | `horus-memory` (`ai-memory`) | Cross-session, cross-project & cross-agent durable Markdown wiki, decisions, gotchas, handoffs, inbox | `~/.local/share/ai-memory/` (git-backed wiki + `127.0.0.1:49374` Rust daemon) |
 | **3. Output Sandbox** | `horus-context-mode` | SQLite FTS5 (BM25 + Trigram RRF) & sandboxed `ctx_execute` to keep huge logs/dumps out of context | `~/.horus-context-mode/context.db` (`WAL` + 5s `busy_timeout`, safe across all 3 apps) |
 | **4. Execution Proof** | `planning-with-evidence` (`plan.py`) | Current repo DAG wave plan, file locks, SHA-256/command proof logs, and `HANDOFF.md` | `<repo>/task_plan.md`, `evidence/`, `HANDOFF.md` |
@@ -194,7 +194,7 @@ Source-verified against both codebases — **keep both**, they solve orthogonal 
 - **Subagent-safe:** `ai-memory`'s OpenCode V2 plugin explicitly skips child sessions with `parentID`, so Horus's parallel DAG workers never steal root handoffs or receive duplicate system injections.
 - **Run `ai-memory` always-on (plugin + MCP):** After `ai-memory setup`, delete any 7 extra `ai-memory-*` skill folders it writes so Horus's single consolidated `horus-memory` skill remains the sole entry point with zero catalog bloat.
 - **Run `graphify` CLI-first by default:** Use `graphify extract . --code-only`, `graphify query/path/explain`, and `graphify update .` for **0 extra MCP tool-schema tokens** per turn (uncomment `graphify-mcp` only in massive repos).
-- **Never run `graphify opencode install`:** Horus already bundles the full Graphify v0.9.715 OpenCode skill and `/graphify` command; Graphify's `graphify.js` plugin prepends an `echo` reminder to your first shell command, which pollutes `ai-memory` tool capture.
+- **Never run `graphify opencode install`:** Horus already bundles the full Graphify v0.9.815 OpenCode skill and `/graphify` command; Graphify's `graphify.js` plugin prepends an `echo` reminder to your first shell command, which pollutes `ai-memory` tool capture.
 - **Keep boundaries clean:** Never paste raw `graphify-out/` dumps into `ai-memory` durable wiki pages.
 
 ---
@@ -226,9 +226,9 @@ Available as `/command` in OpenCode, `.agents/workflows/` in Antigravity, and `.
 | `/horus-resume` | Cold-start or post-compaction recovery from `HANDOFF.md`, `task_plan.md`, and `.horus/STATE.md` |
 | `/horus-review` | Adversarial read-only review + deterministic verifiers + anti-test-theater audit |
 | `/vibe` | Enter the 7-stage Vibe Engineering Playbook (EN & AR templates + handbooks) |
-| `/graphify` | Official Graphify v0.9.715 AST knowledge graph build, query, path, explain, update & wiki |
+| `/graphify` | Official Graphify v0.9.815 AST knowledge graph build, query, path, explain, update & wiki |
 | `/browser` | Drive `horus-browser` Rust CLI (CDP/BiDi, `@eN` snapshots, `axe` a11y, dogfood QA, WebMCP, Electron) |
-| `/re` | Fast-path CLI reverse engineering (`horusrea`, no MCP) for PE/ELF/Mach-O, Electron, APK/IPA, WASM, pcaps |
+| `/re` | Unified `horusrea`: Lane 1 zero-MCP CLI RE (24 targets) + Lane 2 byte-exact matching decomp (`decomp.anything`) |
 | `/diagnose` | 6-phase hard-bug & perf diagnosis loop (tight red repro, delta minimisation, 3–5 hypotheses, `[DEBUG-xxxx]` probes) |
 | `/humanize` | Write or rewrite human-sounding prose (`anti-ai-slop-writing` + `check_slop.py` linter, EN/AR banlists) |
 | `/figma` | Official Figma MCP hub (20 playbooks: design-to-code, canvas writes, FigJam, Slides, Code Connect, motion) |
@@ -250,7 +250,7 @@ Available as `/command` in OpenCode, `.agents/workflows/` in Antigravity, and `.
 
 ## The 48 Skills
 
-All 48 top-level skills enforce a strict **≤ 150-character description budget** (`5,159` chars total, `0` overlapping sub-playbooks). Heavy suites use **progressive disclosure** so only the exact reference handbook needed is ever loaded into context. Full upstream provenance lives in [SKILLS.md](SKILLS.md).
+All 48 top-level skills enforce a strict **≤ 150-character description budget** (`5,166` chars total, `0` overlapping sub-playbooks). Heavy suites use **progressive disclosure** so only the exact reference handbook needed is ever loaded into context. Full upstream provenance lives in [SKILLS.md](SKILLS.md).
 
 <details>
 <summary><b>Orchestration, Memory, Reach, Security & Systems (17 skills)</b></summary>
@@ -260,7 +260,7 @@ All 48 top-level skills enforce a strict **≤ 150-character description budget*
 | `subagent-driven-dev` | DAG wave scheduling, `OWNED_FILES` write locks, Dispatch/Result envelopes, 3-retry circuit breaker |
 | `planning-with-evidence` | Mechanical `plan.py` progress tracking, SHA-256/command proofs, `HANDOFF.md` |
 | `anti-hallucination-harness` | Evidence-backed claims, signal-only output, honest blockers |
-| `graphify` | Official Graphify v0.9.715 OpenCode skill + 8 references (AST graph, query/path/explain, wiki, MCP) |
+| `graphify` | Official Graphify v0.9.815 OpenCode skill + 8 references (AST graph, query/path/explain, wiki, MCP) |
 | `horus-context-mode` | SQLite FTS5 (BM25 + Trigram RRF) & sandboxed `ctx_execute` MCP server + local dashboard |
 | `horus-memory` | Cross-session/cross-project Markdown wiki memory (`ai-memory` 5 handbooks + OpenCode/Antigravity/DSH hooks) |
 | `horus-next-steps` | State-aware 1-click follow-up polls after substantive waves (primary agent only) |
@@ -269,7 +269,7 @@ All 48 top-level skills enforce a strict **≤ 150-character description budget*
 | `agent-reach` | Read-only multi-platform web/content CLI & MCP (YouTube subtitles, GitHub, Reddit, X, Bilibili, Xiaohongshu, LinkedIn, V2EX) |
 | `security-audit` | Defensive AppSec, OWASP/API/Auth, C/C++ mitigations & CI/CD hardening (CWE-grounded) |
 | `agent-architecture-reference` | 17-chapter bilingual (EN/ZH) coding-agent architecture reference (queried via `ctx_search`) |
-| `horusrea` | Fast CLI reverse engineering (no MCP): PE/ELF/Mach-O, Electron, APK/IPA, Go/Rust/.NET/WASM, pcaps |
+| `horusrea` | Unified CLI RE (24 targets, no MCP) + byte-exact matching decomp (`decomp.anything`, 20 arch/compiler guides) |
 | `cpp20-win32-re` | PE32/PE32+ analysis into clean C++20 `_WIN64` with ABI `static_assert` checks |
 | `modern-c-mastery` | C11/17/23 UB elimination, arenas, strict warnings, sanitizers |
 | `native-gui-architecture` | Per-Monitor DPI v2, 120 fps rendering, Win32/Direct2D/ImGui/GTK4/SDL3/Clay, threading |
@@ -402,7 +402,7 @@ python -m pip install pyyaml
 # Auto-detect and validate installed harness(es) (OpenCode, Antigravity, DSH, or all)
 python scripts/validate_horus.py
 
-# Run full 52-test integrity & multi-harness suite (zero __pycache__)
+# Run full 53-test integrity & multi-harness suite (zero __pycache__)
 PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests -v
 
 # Lint first-party scripts

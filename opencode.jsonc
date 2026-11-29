@@ -1,6 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  // Horus Super Agent v0.9.7 — DAG-Wave Orchestrator + Vibe Playbook + Graphify + Horus Context Mode + Native OpenCode Poll UI
+  // Horus Super Agent v0.9.8 — DAG-Wave Orchestrator + Vibe Playbook + Graphify + Horus Context Mode + Native OpenCode Poll UI
   "default_agent": "horus",
   "instructions": [
     "AGENTS.md"
@@ -35,6 +35,13 @@
     //   "type": "remote",
     //   "url": "https://mcp.figma.com/mcp",
     //   "headers": { "X-Figma-Plugin-Bundle": "figma_prod@2_2_211" },
+    //   "enabled": true
+    // },
+    // Optional: decomp.anything local MCP for byte-exact matching decompilation (install via decomp.anything; uncomment to enable)
+    // "decomp": {
+    //   "type": "local",
+    //   "command": ["decomp", "mcp"],
+    //   "environment": { "DECOMP_AGENT_NAME": "opencode" },
     //   "enabled": true
     // },
     // Optional: Horus Browser native Rust MCP (disabled by default — CLI mode has zero MCP tool bloat)
