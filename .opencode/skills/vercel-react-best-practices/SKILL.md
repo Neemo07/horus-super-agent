@@ -1,6 +1,6 @@
 ---
 name: vercel-react-best-practices
-description: "70 Vercel React & Next.js performance rules: waterfalls, bundle size, RSC, data fetching, hydration, and re-renders."
+description: "70 Vercel React & Next.js perf rules: waterfalls, bundle size, RSC, data fetching, hydration, re-renders."
 license: MIT
 metadata:
   author: vercel

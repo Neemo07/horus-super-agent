@@ -1,4 +1,4 @@
-# Horus Super Agent v0.9.5 — DeepSeek Harness (DSH) Desktop App / Web UI Cordis MCP Patch
+# Horus Super Agent v0.9.7 — DeepSeek Harness (DSH) Desktop App / Web UI Cordis MCP Patch
 # Merge into: $DSH_HOME/profiles/<profile>/cordis.patch.yml (DSH reloads live).
 # Requires Node.js >= 22.5.0 for horus-context-mode built-in node:sqlite.
 - insert:
@@ -22,3 +22,8 @@
 #        args:
 #          - 'graphify-out/graph.json'
 #        toolCallTimeoutMs: 120000
+
+# Optional: Official Figma MCP server (uncomment to enable)
+#   figma:
+#     transport: http
+#     url: https://mcp.figma.com/mcp

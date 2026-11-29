@@ -1,6 +1,6 @@
 ---
 name: graphify
-description: "Codebase AST knowledge graph & queries (graphify query/path/explain/section, extract --code-only, update, wiki, MCP)."
+description: "Codebase AST knowledge graph & queries (graphify query/path/explain, extract --code-only, update, wiki)."
 ---
 
 # /graphify

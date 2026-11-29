@@ -26,6 +26,12 @@ permissions:
     resource: "design-engineering"
     effect: allow
   - action: skill
+    resource: "figma-mcp"
+    effect: allow
+  - action: skill
+    resource: "diagram-design"
+    effect: allow
+  - action: skill
     resource: "graphify"
     effect: allow
   - action: skill
@@ -87,3 +93,4 @@ DECISION_OPTIONS: <if NEEDS_DECISION/BLOCKED: 2-3 options (label <=30 chars + tr
 ```
 - **Modern Web Platform First:** Load `modern-web-guidance` before implementing HTML/CSS/DOM/client-JS patterns (dialogs, popovers, anchor positioning, forms, CWV, a11y, dark mode) to prefer native Baseline browser APIs over legacy JS boilerplate.
 - **Live Browser & Visual Verification (`horus-browser`):** Use `horus-browser` (with isolated `--session` + `snapshot -i` + built-in `axe` a11y) for fast live interactive QA, dogfooding, or Electron inspection; use `webapp-testing` for committed Playwright CI tests.
+- **Live Figma MCP (`figma-mcp`):** When a Figma URL or live Figma MCP server is active, load `figma-mcp` and its matching playbook (`figma-design-to-code` before `get_design_context`, `figma-use` before `use_figma`) rather than guessing layouts.

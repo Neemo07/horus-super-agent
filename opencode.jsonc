@@ -1,6 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  // Horus Super Agent v0.9.5 — DAG-Wave Orchestrator + Vibe Playbook + Graphify + Horus Context Mode + Native OpenCode Poll UI
+  // Horus Super Agent v0.9.7 — DAG-Wave Orchestrator + Vibe Playbook + Graphify + Horus Context Mode + Native OpenCode Poll UI
   "default_agent": "horus",
   "instructions": [
     "AGENTS.md"
@@ -23,12 +23,18 @@
       "type": "local",
       "command": ["node", ".opencode/context-mode/server.js"],
       "enabled": true
-    }
+    },
     // Optional MCP servers: keep graphify CLI-first by default when ai-memory is active; uncomment only for massive repos
-    // ,
     // "graphify": {
     //   "type": "local",
     //   "command": ["graphify-mcp", "graphify-out/graph.json"],
+    //   "enabled": true
+    // },
+    // Optional: Official Figma MCP server (remote HTTP; or use http://127.0.0.1:3845/mcp for Figma Desktop)
+    // "figma": {
+    //   "type": "remote",
+    //   "url": "https://mcp.figma.com/mcp",
+    //   "headers": { "X-Figma-Plugin-Bundle": "figma_prod@2_2_211" },
     //   "enabled": true
     // },
     // Optional: Horus Browser native Rust MCP (disabled by default — CLI mode has zero MCP tool bloat)

@@ -1,6 +1,6 @@
 ---
 name: finishing-a-development-branch
-description: "After tests pass, decide how to integrate a feature branch (merge, PR, keep, or clean up) via OpenCode question polls."
+description: "After tests pass, integrate a feature branch (merge, PR, keep, or clean up) via OpenCode question polls."
 ---
 
 # Finishing a Development Branch

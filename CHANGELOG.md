@@ -1,3 +1,24 @@
+## [0.9.7] - 2026-11-29
+
+### Added — `diagram-design` v2.6 + `/diagram` — 52 Editorial HTML+SVG Diagram Types (Zero Bloat, Zero Overlap)
+- **New Skill (`diagram-design`, 98c description vs. 1,032c upstream; 48 skills = 5,159 chars <= 5,200c cap, max 115c):**
+  - Bundled all **71 reference guides** (52 diagram types + style guide, onboarding, profiles, semantic patterns, importers, exporters), all **9 runtime Python scripts** (`self_check.py`, `verify_geometry.py`, `export_svg.py`, `export_png.py`, `export_pdf.py`, `mermaid_extract.py`, `drawio_extract.py`, `excalidraw_extract.py`, `plantuml_extract.py`), and the **5 base HTML templates** (`assets/template*.html`) — stripping ~165 MB of CI screenshots, GIFs, 200+ gallery HTML variants, CI tests, and foreign IDE plugin manifests.
+  - Upgraded the §0 Style Guide Gate to use OpenCode's native `question` tool (`header: "Style"`, options <= 30 chars, plain-text fallback in Antigravity/DSH), routed 105 KB `references/primitive-icons.md` through `horus-context-mode` (`ctx_search`), added `horus-browser` visual inspection and `plan.py done --run` mechanical `self_check.py` proof closure.
+  - Added an explicit **Zero-Overlap Routing Boundary** separating `diagram-design` from `figma-mcp` (`figma-generate-diagram` in live Figma/FigJam) and `senior-engineering-partner` (inline Markdown Mermaid/Graphviz), and cleaned the stale `"Figma MCP"` mention out of `design-engineering`'s description.
+  - Consolidated 7 upstream slash commands into one clean `/diagram` workflow (24 commands total), wired `diagram-design` into `architect.md`, `web-engineer.md`, `ui-gui-engineer.md`, and `AGENTS.md`, and trimmed 10 existing descriptions (~115c saved).
+- **Tests:** Added `test_v097_diagram_design_integration` (52/52 unit tests passing) and updated `validate_horus.py` (`diagram.md` + `self_check.py` AST check).
+
+## [0.9.6] - 2026-11-29
+
+### Added — Official Figma MCP Hub (`figma-mcp` + `/figma`) — 20 Playbooks, Zero Bloat, Zero Overlap
+- **New Progressive-Disclosure Hub (`figma-mcp`, 99c description vs. ~9,500c across 20 raw skills; 47 skills = 5,183 chars <= 5,200c cap, max 122c):**
+  - Bundled all **20 official Figma MCP playbooks** (18 `skills/` + 2 `workflow-skills/` including `video-interaction-mapper`'s 5 Python scripts and `figma-generate-library`'s 8 JS helpers) under `.opencode/skills/figma-mcp/references/`, stripping Cursor-only `skills-figquery/` duplicates, Kiro-only `figma-power/` duplicates, and foreign IDE plugin wrappers.
+  - Added opt-in commented `"figma"` remote MCP (`https://mcp.figma.com/mcp`) configuration to `opencode.jsonc` and `adapters/dsh/cordis.patch.yml` (zero default MCP tool bloat until enabled).
+  - Added **Horus Super-Upgrades**: mandatory prerequisite enforcement (`figma-use`, `figma-design-to-code`, `figma-generate-diagram`, `figma-shaders`, `figma-generative-plugins`), `horus-context-mode` (`ctx_search`) paging for 403 KB `plugin-api-standalone.d.ts` & 53 KB `gotchas.md`, Figma Starter/View 6-call/month rate-limit & AI credit disclosure guard, OpenCode `question` consent gate (`header: "Figma"`), and `horus-browser` visual diff verification.
+  - Added an explicit **Zero-Overlap Routing Boundary** separating `figma-mcp` from offline `design-engineering` (`figma-designer`), `ui-ux-design-systems`, `frontend-design`, and `horus-browser`.
+  - Added `/figma` slash command (23 commands total) and wired `figma-mcp` into `web-engineer.md`, `ui-gui-engineer.md`, and `AGENTS.md`.
+- **Tests:** Added `test_v096_figma_mcp_integration` (51/51 unit tests passing) and updated `validate_horus.py` (`figma.md`).
+
 ## [0.9.5] - 2026-11-29
 
 ### Changed — `anti-ai-slop-writing` Enabled Always-On Across All 3 Harnesses

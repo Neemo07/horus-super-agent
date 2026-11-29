@@ -1,6 +1,6 @@
 ---
 name: supabase-postgres-best-practices
-description: "31 Postgres & Supabase SQL rules: schemas, migrations, RLS policies, indexes, EXPLAIN plans, pooling, locks, and pgvector."
+description: "31 Postgres & Supabase SQL rules: schemas, migrations, RLS, indexes, EXPLAIN plans, pooling, locks, pgvector."
 license: MIT
 metadata:
   author: supabase

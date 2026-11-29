@@ -1,6 +1,6 @@
 ---
 name: webapp-testing
-description: "Verify local web apps in a real browser with Playwright (scripts/with_server.py, screenshots, console logs, DOM checks)."
+description: "Verify local web apps in Playwright (scripts/with_server.py, screenshots, console logs, DOM assertions)."
 license: Complete terms in LICENSE.txt
 ---
 

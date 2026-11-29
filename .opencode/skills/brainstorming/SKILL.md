@@ -1,6 +1,6 @@
 ---
 name: brainstorming
-description: "Lightweight pre-code feature design on existing repos via OpenCode question polls (use vibe-grill for greenfield MVPs)."
+description: "Pre-code feature design on existing repos via OpenCode question polls (use vibe-grill for greenfield MVPs)."
 ---
 
 # Brainstorming

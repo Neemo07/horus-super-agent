@@ -1,6 +1,6 @@
 ---
 name: vibe-critique
-description: "Adversarial anti-sycophancy code review & incoming PR feedback audit with file:line evidence and confidence scores."
+description: "Adversarial anti-sycophancy code review & PR feedback audit with file:line evidence and confidence scores."
 license: MIT
 compatibility: opencode, antigravity, dsh, claude-code, codex
 metadata:

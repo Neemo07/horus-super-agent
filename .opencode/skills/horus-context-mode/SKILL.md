@@ -1,6 +1,6 @@
 ---
 name: horus-context-mode
-description: "Keep massive logs, shell outputs, and huge files out of context via SQLite FTS5 (ctx_search, ctx_execute, ctx_batch)."
+description: "Keep massive logs, shell outputs, and huge files out of context via SQLite FTS5 (ctx_search/execute/batch)."
 license: MIT
 compatibility: opencode, antigravity, dsh
 metadata:

@@ -1,6 +1,6 @@
 ---
 name: design-engineering
-description: "23-playbook UI craft, motion, Stageshow, Figma MCP & landing-page suite: springs, gestures, break-ui, tokens, Swift."
+description: "23-playbook UI craft, motion, Stageshow & landing-page suite: springs, gestures, break-ui, tokens, Swift."
 license: MIT
 compatibility: opencode, antigravity, dsh
 metadata:

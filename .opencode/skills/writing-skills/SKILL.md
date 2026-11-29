@@ -1,6 +1,6 @@
 ---
 name: writing-skills
-description: "TDD process for creating, editing, and verifying OpenCode SKILL.md files (pair with writing-for-agents for AGENTS.md)."
+description: "TDD workflow for creating, editing, and verifying OpenCode SKILL.md files (pair with writing-for-agents)."
 ---
 
 # Writing Skills
