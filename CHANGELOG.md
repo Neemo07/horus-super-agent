@@ -1,11 +1,33 @@
+## [0.10.1] - 2026-12-01
+
+### Changed — Merged `anti-slop-code` into Always-On 2-Lane `anti-ai-slop-writing` (48 Skills = 5,012 / 5,200 chars)
+- Consolidated `anti-slop-code` into `.opencode/skills/anti-ai-slop-writing/` as **Lane 2** (`references/anti-slop-code.md` + `scripts/check_code_slop.py`), removing the separate top-level `anti-slop-code` skill (**-1 skill, 188c headroom**, max `113c`).
+- Enabled **both** Lane 1 (human prose) and Lane 2 (minimal idiomatic code) **always-on** in `AGENTS.md` (§2, §5, §7) and `.opencode/agents/horus.md` (§0), automatically propagating into OpenCode, Antigravity (`.agents/rules/horus.md` `always_on` + `GEMINI.md`), and DeepSeek Harness (`AGENTS.md`).
+- Kept both `/humanize` (Lane 1 prose) and `/deslop` (Lane 2 code) workflows (25 commands total) and updated `c-engineer.md`, `web-engineer.md`, `ui-gui-engineer.md`, `validate_horus.py`, and `tests/test_horus.py` (55/55 tests passing).
+
+### Restored — Release Assets Dropped by the Rewrite
+- Reinstated `.github/workflows/ci.yml`, `CONTRIBUTING.md`, and `ruff.toml`, which the update deleted from the tree again.
+- Re-anchored every `.gitignore` runtime path to the repo root (`/task_plan.md`, `/findings.md`, `/progress.md`, `/evidence/`, `/.horus/`, `/graphify-out/`). Unanchored patterns match bundled skill files on case-insensitive filesystems.
+- Restored the `sys.stdout`/`sys.stderr` UTF-8 reconfigure guard in `scripts/horus_foundry.py` so `--help` survives a cp1252 console.
+- Re-applied the README CI badge, the pyyaml/ruff lines in Verify & Test, the corrected 55-test count, and the CONTRIBUTING/ci.yml/ruff.toml links.
+
+## [0.10.0] - 2026-12-01
+
+### Added — `anti-slop-code` + `/deslop` + `check_code_slop.py` (Zero Bloat, Zero Overlap, Tri-Harness Ready)
+- **New Skill (`anti-slop-code`, 95c description vs. 478c upstream; 49 skills = 5,113 chars <= 5,200c cap, 87c headroom, max 113c):**
+  - Stripped Claude-only `model: opus` frontmatter so OpenCode, Antigravity, and DeepSeek Harness inherit the active session model cleanly.
+  - Enforces the 3-question Minimal Delta gate, inlining one-use helpers/wrappers/single-impl interfaces (with `graphify query`/`git grep` caller check first), reachable-only error handling with concrete context, exact codebase idiom mirroring, and intentional comments only.
+  - Added **Hard Safety Precedence** ensuring "trust internal contracts" never weakens untrusted-boundary validation (`security-audit`) or C/C++ UB/overflow/ABI checks (`modern-c-mastery`, `cpp20-win32-re`), and a **Zero-Overlap Routing Boundary** separating it from `anti-ai-slop-writing` (prose), `vibe-scoped-build`, and `engineering-craft`.
+  - Bundled a Windows-UTF-8-safe zero-dependency mechanical code-slop scanner (`scripts/check_code_slop.py --diff|--staged|<files> [--json]`).
+  - Added `/deslop` slash command (25 commands total), wired `anti-slop-code` permissions into `c-engineer.md`, `web-engineer.md`, `ui-gui-engineer.md`, and `AGENTS.md` (§5 + §7), and trimmed 10 existing descriptions (~110c saved).
+- **Tests:** Added `test_v0100_anti_slop_code_integration` (55/55 unit tests passing) and updated `validate_horus.py` (`deslop.md` + `check_code_slop.py` AST check).
+
 ## [0.9.9] - 2026-12-01
 
 ### Fixed — Agent Skill Permission Alignment & Routing Completeness
 - **Fixed Subagent Skill Permission Conflict:** Added explicit `skill: modern-web-guidance` and `skill: horus-browser` allow rules to `.opencode/agents/web-engineer.md` and `.opencode/agents/ui-gui-engineer.md` (both agents referenced those skills in their system prompts, which OpenCode V2 would otherwise deny without matching frontmatter permissions).
 - **Completed `AGENTS.md` §7 Routing Table:** Added explicit zero-overlap rows for `modern-web-guidance`, `horus-browser`, `open-code-review`, `horusrea`, `modern-c-mastery`, `native-gui-architecture`, and `cpp20-win32-re`.
 - **Permanent Regression Guard:** Added `test_v099_zero_agent_skill_permission_conflicts` (54/54 unit tests passing) asserting every skill mentioned in any subagent's prompt body is explicitly allowed in its frontmatter and that wildcard `shell: "*"` baselines always precede narrower shell rules.
-- **Fixed Corrupted Graphify Version String:** A blind `0.9.8 -> 0.9.9` release bump had rewritten Graphify's real upstream version `0.9.115` to the nonexistent `0.9.915` in `AGENTS.md`, `README.md` (4 places), and `.opencode/commands/graphify.md`. Restored to `0.9.115`, verified against the `graphifyy` PyPI release list (290 releases, `0.9.115` present, `0.9.915` absent).
-- **Restored Release Assets Dropped by the Rewrite:** Reinstated `.github/workflows/ci.yml`, `CONTRIBUTING.md`, `ruff.toml`, the root-anchored `.gitignore` (`/HANDOFF.md` so `references/handoff.md` is not ignored on case-insensitive filesystems), `.opencode/skills/horus-memory/references/handoff.md`, the `sys.stdout`/`sys.stderr` UTF-8 reconfigure guard in `scripts/horus_foundry.py`, and the README CI badge + Verify & Test + Contributing blocks.
 
 ## [0.9.8] - 2026-11-29
 

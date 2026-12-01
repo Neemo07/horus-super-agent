@@ -9,11 +9,11 @@
 Specs before code · File-locked parallel subagents · Mechanical proof-gated task closure · 4-layer zero-overlap memory · Zero catalog bloat.
 
 [![CI](https://github.com/Neemo07/horus-super-agent/actions/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-0.9.9-00d4aa?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.10.1-00d4aa?style=flat-square)](CHANGELOG.md)
 [![Harnesses](https://img.shields.io/badge/Harnesses-OpenCode%20%7C%20Antigravity%20%7C%20DSH-6e56cf?style=flat-square)](#standalone-global-install-recommended--works-for-every-app)
 [![Skills](https://img.shields.io/badge/skills-48%20zero--bloat-3b82f6?style=flat-square)](SKILLS.md)
 [![Agents](https://img.shields.io/badge/agents-1%20orchestrator%20%2B%206%20specialists-8b5cf6?style=flat-square)](#the-7-agents)
-[![Commands](https://img.shields.io/badge/commands-24%20workflows-06b6d4?style=flat-square)](#slash-commands--workflows)
+[![Commands](https://img.shields.io/badge/commands-25%20workflows-06b6d4?style=flat-square)](#slash-commands--workflows)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey?style=flat-square)](#installation)
 [![License](https://img.shields.io/badge/license-MIT-22c55e?style=flat-square)](LICENSE)
 
@@ -45,7 +45,7 @@ Horus makes those failure modes structurally hard — across **OpenCode (V1/V2)*
 | **Hand-ticked "done"** | `plan.py done <id> --run "<cmd>"` requires exit code `0` and writes SHA-256 / log proofs to `evidence/`; hand-edited `[x]` fails `plan.py verify` as `UNPROVEN` |
 | **Context window drift & bloat** | 4-layer stack: `graphify` AST queries + `horus-context-mode` SQLite FTS5 sandbox + `horus-memory` wiki + `HANDOFF.md` |
 | **Parallel edit collisions** | Every wave task declares `OWNED_FILES`; only strictly disjoint file sets execute concurrently |
-| **Skill catalog bloat & overlap** | Hard mechanical cap enforced by `validate_horus.py`: every skill description ≤ 150 chars (`5,167` chars total across 44 skills), **0** duplicate sub-playbooks |
+| **Skill catalog bloat & overlap** | Hard mechanical cap enforced by `validate_horus.py`: every skill description ≤ 150 chars (`5,012` chars total across 48 skills), **0** duplicate sub-playbooks |
 | **Sycophantic self-review** | Read-only `reviewer` runs deterministic linters/typecheckers/tests (`mypy`, `ruff`, `bandit`, `semgrep`, `pytest`, `tsc`, `playwright`) and returns `PASS`/`FAIL` with `file:line` evidence |
 | **Bureaucratic friction on simple tasks** | Smart autonomy executes clear, scoped existing-repo tasks directly and reserves interactive polls for greenfield kickoffs, architectural forks, and destructive actions |
 
@@ -231,6 +231,7 @@ Available as `/command` in OpenCode, `.agents/workflows/` in Antigravity, and `.
 | `/re` | Unified `horusrea`: Lane 1 zero-MCP CLI RE (24 targets) + Lane 2 byte-exact matching decomp (`Horus-Decompiler`) |
 | `/diagnose` | 6-phase hard-bug & perf diagnosis loop (tight red repro, delta minimisation, 3–5 hypotheses, `[DEBUG-xxxx]` probes) |
 | `/humanize` | Write or rewrite human-sounding prose (`anti-ai-slop-writing` + `check_slop.py` linter, EN/AR banlists) |
+| `/deslop` | Minimal-delta code cleanup (`anti-ai-slop-writing` Lane 2 + `check_code_slop.py`: inline 1-use helpers, reachable errors) |
 | `/figma` | Official Figma MCP hub (20 playbooks: design-to-code, canvas writes, FigJam, Slides, Code Connect, motion) |
 | `/diagram` | Editorial HTML+SVG diagrams (`diagram-design`, 52 types, `.drawio`/Mermaid/Excalidraw/PlantUML import, SVG/PNG/PDF export) |
 | `/ocr-review` | Cross-model AI code review (`ocr` native, LLM-free delegate 65+ language rules, GitHub PR `review_pr.py`, SARIF) |
@@ -250,7 +251,7 @@ Available as `/command` in OpenCode, `.agents/workflows/` in Antigravity, and `.
 
 ## The 48 Skills
 
-All 48 top-level skills enforce a strict **≤ 150-character description budget** (`5,167` chars total, `0` overlapping sub-playbooks). Heavy suites use **progressive disclosure** so only the exact reference handbook needed is ever loaded into context. Full upstream provenance lives in [SKILLS.md](SKILLS.md).
+All 48 top-level skills enforce a strict **≤ 150-character description budget** (`5,012` chars total, `0` overlapping sub-playbooks). Heavy suites use **progressive disclosure** so only the exact reference handbook needed is ever loaded into context. Full upstream provenance lives in [SKILLS.md](SKILLS.md).
 
 <details>
 <summary><b>Orchestration, Memory, Reach, Security & Systems (17 skills)</b></summary>
@@ -299,7 +300,7 @@ Templates (`PRD`, `IMPLEMENTATION_PLAN`, `AGENTS` EN/AR) and bilingual handbooks
 | Skill | Use It For |
 | :--- | :--- |
 | `speed-engineer` | Size-tiered (S/M/L) indexes, N+1, pagination, caching, image optimization, skeleton states |
-| `anti-ai-slop-writing` | Human-sounding prose without AI slop: EN/AR banned words, rhythm/syntax variety, punctuation, `check_slop.py` |
+| `anti-ai-slop-writing` | **ALWAYS ON** 2-lane anti-slop: human prose (EN/AR banlist, `check_slop.py`) + minimal idiomatic code (`anti-slop-code.md`, `check_code_slop.py`) |
 | `diagram-design` | Editorial HTML+SVG diagrams (52 types, 71 refs, 9 scripts: `.drawio`/Mermaid/Excalidraw/PlantUML import, SVG/PNG/PDF export, `self_check.py`) |
 | `figma-mcp` | Official Figma MCP hub (20 progressive-disclosure playbooks: design-to-code, canvas writes, FigJam, Slides, Code Connect) |
 | `horus-browser` | Hardened Rust browser CLI (CDP/BiDi, `@eN` snapshots, auth vault, WebMCP, `axe` a11y, dogfood, Electron) |
@@ -379,7 +380,7 @@ horus-super-agent/
 │  └─ horus-hero.jpg               # README hero banner
 ├─ .opencode/                      # Single canonical source of truth
 │  ├─ agents/                      # horus + 6 specialist subagents
-│  ├─ commands/                    # 24 slash commands / workflows
+│  ├─ commands/                    # 25 slash commands / workflows
 │  ├─ dashboard/                   # Multi-project local portfolio console (Node 22+, zero deps)
 │  ├─ context-mode/                # Horus Context Mode SQLite FTS5 MCP server + dashboard
 │  └─ skills/                      # 48 zero-bloat skills (progressive-disclosure hubs)
@@ -391,7 +392,7 @@ horus-super-agent/
 │  ├─ sync_upstream.py             # Upstream skill sync with customized-skill protection
 │  └─ migrate-opencode-db.py       # Safe OpenCode SQLite schema migration helper
 └─ tests/
-   └─ test_horus.py                # 54-test verification suite (project, global, tri-harness, standalone)
+   └─ test_horus.py                # 55-test verification suite (project, global, tri-harness, standalone)
 ```
 
 ### Verify & Test
@@ -402,7 +403,7 @@ python -m pip install pyyaml
 # Auto-detect and validate installed harness(es) (OpenCode, Antigravity, DSH, or all)
 python scripts/validate_horus.py
 
-# Run full 54-test integrity & multi-harness suite (zero __pycache__)
+# Run full 55-test integrity & multi-harness suite (zero __pycache__)
 PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests -v
 
 # Lint first-party scripts

@@ -1,6 +1,6 @@
 ---
 name: native-gui-architecture
-description: "Native C/C++ desktop GUI (Win32/Direct2D, ImGui, GTK4, SDL3, Clay): DPI scaling, 120fps rendering, threading, dark."
+description: "Native C/C++ GUI (Win32/Direct2D, ImGui, GTK4, SDL3, Clay): DPI scaling, 120fps, threading, dark."
 license: MIT
 compatibility: opencode, antigravity, dsh
 metadata:

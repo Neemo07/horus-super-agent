@@ -50,6 +50,9 @@ permissions:
     resource: "engineering-craft"
     effect: allow
   - action: skill
+    resource: "anti-ai-slop-writing"
+    effect: allow
+  - action: skill
     resource: "security-audit"
     effect: allow
   - action: shell

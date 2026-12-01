@@ -1,6 +1,6 @@
 ---
 name: xlsx
-description: "Create, read, analyze, and edit Excel (.xlsx/.xlsm/.csv) workbooks with formulas, charts, and LibreOffice recalc."
+description: "Create, read, analyze, and edit Excel (.xlsx/.xlsm/.csv) files with formulas, charts, LibreOffice."
 license: Complete terms in LICENSE.txt
 ---
 

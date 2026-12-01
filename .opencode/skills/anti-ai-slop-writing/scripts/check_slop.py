@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import locale
 import re
 import sys
 from pathlib import Path
@@ -127,25 +126,19 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--json", action="store_true", help="Emit JSON output")
     args = ap.parse_args(argv)
 
-    # Drafts are UTF-8, but stdin/stdout use the console code page (cp1252 on
-    # Windows) when piped from another program. Try UTF-8 first and fall back to
-    # the locale codec so neither path mangles the punctuation being checked.
-    for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
-            stream.reconfigure(encoding="utf-8", errors="replace")
-
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     if args.file:
         text = Path(args.file).read_text(encoding="utf-8")
     else:
-        buffer = getattr(sys.stdin, "buffer", None)
-        if buffer is None:
-            text = sys.stdin.read()
-        else:
-            raw = buffer.read()
-            try:
-                text = raw.decode("utf-8")
-            except UnicodeDecodeError:
-                text = raw.decode(locale.getpreferredencoding(False), errors="replace")
+        raw = sys.stdin.buffer.read()
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            import locale
+            text = raw.decode(locale.getpreferredencoding(False), errors="replace")
     res = analyze(text, mode=args.mode)
     if args.json:
         print(json.dumps(res, ensure_ascii=False, indent=2))

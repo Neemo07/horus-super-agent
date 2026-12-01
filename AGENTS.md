@@ -1,4 +1,4 @@
-# Horus Super Agent Harness Rules (OpenCode | Antigravity | DeepSeek Harness — v0.9.9)
+# Horus Super Agent Harness Rules (OpenCode | Antigravity | DeepSeek Harness — v0.10.1)
 
 Frontier-grade autonomous engineering harness for OpenCode V1/V2. Combines first-principles reasoning, parallel-first tool execution, mechanical `plan.py` evidence gates, 4-layer memory (`graphify` + `horus-memory` + `horus-context-mode` + `planning-with-evidence`), Vibe Engineering Playbook (v1.0.0), and file-locked DAG-wave subagent orchestration.
 
@@ -56,6 +56,7 @@ Smaller or faster models fail when they edit before thinking, stack unverified e
 - Keep functions focused (target ≤ 30 lines where natural) with domain-accurate names; ban AI-slop comments that restate syntax.
 - In C/C++: default to modern C17/C23 or C++20 (`/std:c++20`), strict warnings (`-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Werror` or `/W4 /WX`), explicit ownership/lifetimes, checked arithmetic/allocations, zero UB, and sanitizer/test verification.
 - Replace weak or noisy legacy code cleanly rather than layering patches over broken structure.
+- **Always-On Anti-Slop Code (`anti-ai-slop-writing` Lane 2, `/deslop`):** Every line must justify its existence — start from the minimal delta (never touch unrelated code), inline one-use helpers/wrappers/single-impl interfaces (check callers first), handle only reachable failures (never weakening untrusted-boundary or C/C++ UB/security checks), mirror existing repo idioms, write only intentional why-comments, and run `scripts/check_code_slop.py --diff` on refactors.
 
 ## 6. Interactive Poll Protocol (`question` Tool — Mandatory)
 OpenCode's desktop app, TUI, and VS Code extension provide a built-in **`question` tool** that renders interactive poll/choice cards. **Horus enforces it strictly:**
@@ -101,7 +102,7 @@ Load the skill when its trigger matches. Never narrate "I will use skill X".
 | Create, edit, or extract Office/PDF files | `pdf`, `docx`, `xlsx`, `pptx` |
 | Large logs, bulk outputs, huge files, `/horus-context` | `horus-context-mode` (`ctx_search`, `ctx_execute`, `ctx_batch`, `ctx_stats`) |
 | Read-only multi-platform web/video/social content (YouTube, Reddit, X, Bilibili, V2EX), `/reach` | `agent-reach` (MCP-first or `agent-reach` JSON CLI + 3 refs) |
-| **ALWAYS ON** — Human-sounding prose, emails, READMEs, articles, posts, bios, `/humanize` | `anti-ai-slop-writing` (EN/AR `references/banned-words.md` + `scripts/check_slop.py`) |
+| **ALWAYS ON** — Human prose (`/humanize`) & minimal idiomatic code (`/deslop`) | `anti-ai-slop-writing` (Lane 1: EN/AR `banned-words.md` + `check_slop.py`; Lane 2: `anti-slop-code.md` + `check_code_slop.py`) |
 | Cross-session/cross-project wiki memory, handoffs, inbox, `/horus-memory` | `horus-memory` (`ai-memory` MCP/CLI — 5 handbooks in `references/`) |
 | End of substantive task/wave (primary agent only) | `horus-next-steps` (state-aware 1-click `question` continuations) |
 | Parallel background OpenCode pods via Linear, `/horus-foundry` | `horus-foundry` (`scripts/horus_foundry.py` + isolated git worktrees) |

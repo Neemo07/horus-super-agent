@@ -1,6 +1,6 @@
 ---
 name: subagent-driven-dev
-description: "DAG-wave orchestrator: kickoff poll, file-locked parallel waves, Dispatch/Result envelopes, smart retries, plan.py."
+description: "DAG-wave orchestrator: kickoff poll, file-locked parallel waves, envelopes, smart retries, plan.py."
 license: MIT
 compatibility: opencode, antigravity, dsh
 metadata:

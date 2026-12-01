@@ -1,6 +1,6 @@
 ---
 name: engineering-craft
-description: "18-playbook senior engineering suite: deep modules, domain modeling, wayfinder, tickets, PRs, triage, retros, bugs."
+description: "18-playbook senior craft suite: deep modules, domain modeling, wayfinder, tickets, PRs, triage, bugs."
 license: MIT
 compatibility: opencode, antigravity, dsh
 metadata:

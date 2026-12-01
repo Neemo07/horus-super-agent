@@ -1,6 +1,6 @@
 ---
 name: ui-ux-design-systems
-description: "Design system tokens (OKLCH, 4/8px grid, WCAG/APCA) plus Audit, Document, and Extend modes for desktop and web UI."
+description: "Design tokens (OKLCH, 4/8px grid, WCAG/APCA) plus Audit, Document, and Extend modes for desktop/web."
 license: MIT
 compatibility: opencode, antigravity, dsh
 metadata:

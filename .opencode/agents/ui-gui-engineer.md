@@ -38,6 +38,9 @@ permissions:
     resource: "diagram-design"
     effect: allow
   - action: skill
+    resource: "anti-ai-slop-writing"
+    effect: allow
+  - action: skill
     resource: "graphify"
     effect: allow
   - action: skill

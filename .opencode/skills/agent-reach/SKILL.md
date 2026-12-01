@@ -1,6 +1,6 @@
 ---
 name: agent-reach
-description: "Read-only multi-platform web/content CLI & MCP (YouTube, GitHub, Reddit, X, Bilibili, Xiaohongshu, LinkedIn, web)."
+description: "Read-only web/content CLI & MCP (YouTube, GitHub, Reddit, X, Bilibili, Xiaohongshu, LinkedIn, web)."
 license: MIT
 compatibility: opencode, antigravity, dsh
 metadata:

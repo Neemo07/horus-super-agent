@@ -1,6 +1,6 @@
 ---
 name: planning-with-evidence
-description: "Evidence-gated task_plan.md, mechanical plan.py done --run proofs, SHA-256 checks, and HANDOFF.md for 3+ step work."
+description: "Evidence-gated task_plan.md, plan.py done --run proofs, SHA-256 checks, and HANDOFF.md for 3+ steps."
 license: MIT
 compatibility: opencode, antigravity, dsh
 metadata:

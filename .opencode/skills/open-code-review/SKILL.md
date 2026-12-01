@@ -1,6 +1,6 @@
 ---
 name: open-code-review
-description: "Cross-model AI code review via OCR CLI (native, LLM-free delegate, GitHub PRs, 65+ language rules, SARIF, V1/V2)."
+description: "Cross-model AI code review via OCR CLI (native, LLM-free delegate, GitHub PRs, 65+ rules, SARIF)."
 license: Apache-2.0
 compatibility: opencode, antigravity, dsh
 metadata:

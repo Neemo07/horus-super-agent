@@ -1,6 +1,6 @@
 ---
 name: senior-engineering-partner
-description: "Phase-aware (Tier 0-2) production standards & AUDIT: Cloud/K8s/Terraform, DR/BC, SRE, compliance, Python/TS/Swift."
+description: "Tier 0-2 production standards & AUDIT: Cloud/K8s/Terraform, DR/BC, SRE, compliance, Python/TS/Swift."
 license: Apache-2.0
 compatibility: opencode, antigravity, dsh
 metadata:

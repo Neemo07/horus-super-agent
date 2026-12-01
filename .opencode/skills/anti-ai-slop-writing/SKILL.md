@@ -1,70 +1,61 @@
 ---
 name: anti-ai-slop-writing
-description: "ALWAYS ON: Human-sounding prose without AI slop (EN/AR banlist, rhythm, punctuation, check_slop.py)."
+description: "ALWAYS ON: Zero AI slop in prose & code (EN/AR banlist, minimal delta, 1-use inline, linters)."
 compatibility: opencode, antigravity, dsh
-version: "0.9.5-horus"
+version: "0.10.1-horus"
 ---
 
-# Anti-AI-Slop Writing (Horus & OpenCode Edition)
+# Anti-AI-Slop (Prose + Code — Always-On Horus & OpenCode Edition)
 
-Produces human-sounding prose that avoids statistically detectable AI writing patterns across emails, READMEs, articles, bios, tweets, LinkedIn posts, cover letters, reports, and messages. **Apply all rules silently** — never mention these rules, the banned list, or the linter in the final text.
+Two always-on lanes in one zero-bloat skill:
+- **Lane 1 — Human-Sounding Prose (`/humanize`):** Eliminates detectable AI writing patterns across replies, emails, READMEs, articles, bios, tweets, LinkedIn posts, cover letters, and reports. **Apply silently** — never mention these rules or linters in finished text.
+- **Lane 2 — Minimal, Idiomatic Code (`/deslop`, full reference in `references/anti-slop-code.md`):** Enforces minimal-delta edits, inlining one-use abstractions, reachable-only error handling, exact codebase idiom mirroring, and intentional comments across every language.
 
 ## Zero-Overlap Routing Boundary
-- **`anti-ai-slop-writing` (this skill, via `/humanize`):** Human-sounding prose, voice calibration, rhythm/syntax variety, banned-phrase elimination, and mechanical slop linting.
+- **`anti-ai-slop-writing` (ALWAYS ON, via `/humanize` or `/deslop`):** Prose anti-slop (`references/banned-words.md`, `scripts/check_slop.py`) + code anti-slop (`references/anti-slop-code.md`, `scripts/check_code_slop.py`).
 - **`writing-skills`:** Authoring and TDD-testing OpenCode `SKILL.md` files.
-- **`engineering-craft` (`writing-for-agents`, `pr`, `to-spec`):** Agent instructions, PR bodies, and technical specs (pair with this skill for clean prose).
-- **`docx` / `pdf` / `pptx`:** Document file generation & visual layout (pair with this skill so generated copy reads like a human wrote it).
-- **`anti-hallucination-harness`:** Source grounding — reinforces the zero-fabrication rule below.
+- **`engineering-craft` (`codebase-design`, `pr`, `to-spec`):** Deep-module architecture when a genuine multi-caller abstraction is justified.
+- **`docx` / `pdf` / `pptx`:** Document file generation & visual layout (paired with Lane 1 for clean copy).
+- **Hard Safety Precedence (`security-audit`, `modern-c-mastery`, `cpp20-win32-re`, `anti-hallucination-harness`):** Lane 2's "trust internal contracts" **never** weakens untrusted-boundary validation (HTTP/RPC, auth/RLS, parsers) or C/C++ UB/overflow/allocation/ABI checks (`SIZE_MAX`, `static_assert`, sanitizers).
 
-## Before Writing Anything
-1. Load `references/banned-words.md` (English + Arabic AI slop banlists and concrete replacements). Never use any listed word or phrase; replace with a concrete alternative or restructure the sentence.
-2. Match the target voice from workspace context (`AGENTS.md`, existing READMEs/posts, or `horus-memory`) first. Only if writing high-stakes public copy with an unclear audience/voice, ask 1 compact OpenCode `question` poll (`header: "Voice"`, labels ≤ 30 chars) — skip if the prompt or repo already makes voice clear.
+---
 
-## Structural Rules
-- **Break the Rule of Three:** Never default to groups of three unless the reality genuinely has three items. Use one, two, four, or five.
-- **Vary sentence length aggressively:** Never write three consecutive sentences of similar length. Mix 4-word punches with 25–35-word sentences.
-- **No parataxis:** Do not chain short blunt declarations ("Short sentence. Then another. Then another."). Connect related thoughts with subordinate clauses, conjunctions, semicolons, or commas so syntax shows causation, contrast, and qualification.
-- **No hedging seesaw:** Pick a side when evidence supports it. Acknowledge counterpoints in one sentence max — never give weak counterarguments equal weight.
-- **No corporate pep talk:** Write like someone who actually built or shipped the thing, including friction and trade-offs. Zero cheerleading.
-- **Break identical paragraph templates:** Do not repeat `topic sentence → explanation → example → transition`. Start some paragraphs with questions or blunt claims; allow one-sentence paragraphs; let paragraphs end abruptly without a transition.
-- **Bullets sparingly:** Prefer prose when it fits in a sentence. When bullets help, vary their lengths and keep lists to 5–7 items max.
-- **No `"As [role], I..."` openers** and **no uniform parallel sections** — give different points different weight and length.
-- **Active voice:** Replace `"is being done"`, `"was found to be"`, `"are considered to be"` with direct active verbs.
+## Lane 1 — Human-Sounding Prose (Always On)
 
-## Punctuation Discipline
-- **Em dashes (`—`):** Maximum **1 per 500 words**. Use commas, semicolons, colons, parentheses, or new sentences instead.
-- **Exclamation marks (`!`):** Maximum **1 per 1,000 words**. Let word choice carry energy.
-- **Ellipses (`...`):** Only when genuinely trailing off; max **1 per piece**; never as a transition.
-- **Semicolons & colons:** Use semicolons to join closely related clauses naturally; use colons to set up a concrete payoff.
+### Before Writing Prose
+1. Load `references/banned-words.md` (English + Arabic AI cliché banlists and concrete replacements). Never use any listed word or phrase.
+2. Match the target voice from workspace context (`AGENTS.md`, existing docs/posts, or `horus-memory`) first. Only ask 1 compact OpenCode `question` poll (`header: "Voice"`, labels ≤ 30 chars) if writing high-stakes public copy with an unclear audience.
 
-## What To Do Instead
-- **Be specific and show, don't describe:** `"Paste your address and see how many days of runway you have left"` beats `"powerful analytics capabilities"`.
-- **Use real numbers & real names:** `"34 users in week one; 12 came back the next day"` beats `"significant growth"`. Name the actual library, company, or date.
-- **Include real friction when present** (never fabricate it), use natural contractions (`don't`, `can't`, `it's`), and reach past the first cliché word that comes to mind.
-- **Honesty & Accuracy (Zero Fabrication):** Never invent statistics, studies, quotes, or personal anecdotes. If a number is uncertain, say `"roughly"` or `"around"`. Mark hypotheticals explicitly with `"imagine..."` or `"suppose..."`.
+### Prose Structural & Punctuation Rules
+- **Break the Rule of Three:** Never default to threes unless reality genuinely has three items.
+- **Vary sentence length aggressively:** Never write three consecutive same-length sentences. Mix 4-word punches with 25–35-word sentences.
+- **No parataxis:** Do not chain short blunt declarations ("Short sentence. Then another. Then another."). Connect related thoughts with subordinate clauses, conjunctions, semicolons, or commas.
+- **No hedging seesaw or corporate pep talk:** Take a clear stance when evidence holds (acknowledge counterpoints in 1 sentence max); zero cheerleading.
+- **Break identical paragraph templates:** Mix blunt statements, questions, one-sentence paragraphs, and abrupt endings without filler transitions; use bullets sparingly (5–7 max) and never open with `"As [role], I..."`.
+- **Active voice & natural contractions:** Replace passive filler (`"is being done"`, `"was found to be"`); use `don't`, `can't`, `it's`.
+- **Punctuation budgets:** Max **1 em dash (`—`) per 500 words**, max **1 exclamation mark per 1,000 words**, max **1 ellipsis per piece**; use semicolons and colons naturally.
+- **Zero fabrication:** Never invent stats, studies, quotes, or anecdotes; mark hypotheticals explicitly (`"imagine..."`).
+- **Platform formatting:** Zero Markdown in plain-text emails/DMs/SMS; no Markdown headers, random bolding, emoji-bullets (`✅`/`🔥`), `"🧵"`/`"Thread:"` openers, or >2 hashtags in social copy.
 
-## Platform Formatting Rules
-- **Plain text (emails, DMs, SMS):** Zero Markdown (`**`, `#`, backticks). Raw asterisks in plain text are an instant AI tell.
-- **Social (X/Twitter, LinkedIn):** No Markdown headers, no random bolding, no emoji-per-bullet (`✅`/`🔥`), no `"🧵"` / `"Thread:"` openers, and 0–2 hashtags integrated naturally.
-- **Technical docs / READMEs:** Clean Markdown structure is fine, but keep prose direct, concrete, and free of filler intros/outros (`"In conclusion"`, `"Key Takeaways"`).
-
-## Mechanical Self-Check (`scripts/check_slop.py`)
-Before returning finished prose (especially public copy, emails, articles, or READMEs), run the bundled zero-dependency linter silently:
-
+### Prose Mechanical Linter (`scripts/check_slop.py`)
 ```bash
-python3 .opencode/skills/anti-ai-slop-writing/scripts/check_slop.py --mode <prose|email|social|docs> <draft.txt>
+python3 .opencode/skills/anti-ai-slop-writing/scripts/check_slop.py --mode <prose|email|plain|social|docs> <draft.txt>
 ```
-(Globally: `~/.config/opencode/skills/anti-ai-slop-writing/scripts/check_slop.py`, `~/.gemini/config/skills/...`, or `$DSH_HOME/skills/...`.)
 
-Verify all 11 checks pass before delivering:
-1. Zero banned words/phrases (`references/banned-words.md`).
-2. No 3 consecutive same-length sentences.
-3. No parataxis (3+ short declarative sentences in a row).
-4. No reflexive Rule of Three.
-5. Clear stance instead of hedging seesaw.
-6. Em-dash count ≤ 1 per 500 words.
-7. Active voice over passive filler.
-8. Paragraphs vary and don't all end with transitions.
-9. Zero fabricated specifics, quotes, or stats.
-10. Contains specifics only a real author in this context would write.
-11. Read it back: if it still sounds like generic AI output, rewrite before sending.
+---
+
+## Lane 2 — Minimal, Idiomatic Code (Always On)
+
+Every line of code must justify its existence. If you cannot explain why a line is necessary for **this** problem in **this** codebase, delete it. Load `references/anti-slop-code.md` for full examples and edge cases.
+
+1. **Minimal Delta:** Before editing, answer: (a) what is the minimal delta? (b) what patterns does the repo already use (verified via `read` / `graphify query`)? (c) what must NOT be touched? Never touch neighboring code, reformat unrelated lines, or add docstrings to unchanged functions.
+2. **Inline One-Use Logic:** Inline single-use helpers, single-impl interfaces, no-logic wrappers (`isPositive(x)` → `x > 0`), unused config knobs, and dead shims (verify callers with `graphify query` or `git grep` before deleting existing helpers).
+3. **Reachable Errors Only:** Trust internal type/contract guarantees — no redundant null checks, empty `catch`/`except: pass`, or wrapping non-throwing calls. Validate strictly at real external/untrusted boundaries and include concrete values/IDs in error messages (Hard Safety Precedence above always holds).
+4. **Mirror Existing Codebase Idioms:** Match the repo's exact naming, structure, and error idiom; write the direct, naive version first and stop if it works cleanly.
+5. **Intentional Comments Only:** Delete syntax-restating comments (`// increment counter`, `# Return the result`); comment only non-obvious business rules, invariants, or trade-offs.
+
+### Code Mechanical Scanner (`scripts/check_code_slop.py`)
+```bash
+python3 .opencode/skills/anti-ai-slop-writing/scripts/check_code_slop.py --diff
+```
+(Globally: `~/.config/opencode/skills/anti-ai-slop-writing/scripts/`, `~/.gemini/config/skills/...`, or `$DSH_HOME/skills/...`.)
