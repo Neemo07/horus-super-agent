@@ -1,15 +1,15 @@
 ---
 name: horusrea
-description: "CLI RE (24 targets, no MCP) + byte-exact matching decomp (decomp.anything, x86/PE/ELF/console ABIs)."
+description: "CLI RE (24 targets, no MCP) + byte-exact matching decomp (Horus-Decompiler, x86/PE/ELF/console ABIs)."
 compatibility: opencode, antigravity, dsh
 version: "0.9.8-horus"
 ---
 
-# HorusREA + Decomp.Anything: Unified Reverse Engineering & Byte-Exact Decompilation
+# HorusREA + Horus-Decompiler: Unified Reverse Engineering & Byte-Exact Decompilation
 
 Two complementary lanes in one zero-bloat skill:
 - **Lane 1 — Fast-Path CLI Triage (Default, Zero MCP):** Reverse engineer shipped binaries, archives, bundles, mobile apps, bytecode, pcaps, SQLite, and firmware with plain local CLI tools and built-in Python 3.
-- **Lane 2 — Byte-Exact Matching Decompilation (`decomp.anything`):** Produce C/C++ that compiles with the original compiler to the **exact same machine-code bytes** (`score == 0`) across Windows PE, Linux ELF, and console ROMs/forks (N64, PS1, PS2, GBA, GameCube/Wii, DS, Switch).
+- **Lane 2 — Byte-Exact Matching Decompilation (`Horus-Decompiler`):** Produce C/C++ that compiles with the original compiler to the **exact same machine-code bytes** (`score == 0`) across Windows PE, Linux ELF, and console ROMs/forks (N64, PS1, PS2, GBA, GameCube/Wii, DS, Switch).
 
 ## Zero-Overlap Routing Boundary
 - **`horusrea` Lane 1 (default, via `/re`):** Fast CLI-first triage across 24 targets — zero MCP required (`references/target-router.md`).
@@ -33,7 +33,7 @@ Two complementary lanes in one zero-bloat skill:
 1. **Context Mode Paging (`horus-context-mode`):** Route huge `$D/dis.txt` dumps, `jadx`/`ilspycmd`/`asar` trees, `tshark` outputs, or large `objdiff` diffs through `ctx_search` / `ctx_execute` instead of flooding chat context.
 2. **Graph Indexing (`graphify`):** When an extracted JS/TS/Java/C#/decompiled tree exceeds 15 files, run `graphify extract "$X" --code-only` and query via `graphify query/path/explain`.
 3. **Evidence-Gated Rebuilds (`planning-with-evidence`):** Close clean-room rebuilds via differential test `plan.py done <id> --run "<diff_cmd>"` (or `score == 0` byte match in Lane 2).
-4. **Tri-Harness Consent Gate:** Never silently install RE tools or `decomp.anything`, and never import a target without user confirmation that it is their own legally obtained copy — ask via OpenCode's native `question` tool (`header: "RE Tool"` / `"Ownership"`, labels ≤ 30 chars) or plain-text confirmation in Antigravity / DeepSeek Harness.
+4. **Tri-Harness Consent Gate:** Never silently install RE tools or `Horus-Decompiler`, and never import a target without user confirmation that it is their own legally obtained copy — ask via OpenCode's native `question` tool (`header: "RE Tool"` / `"Ownership"`, labels ≤ 30 chars) or plain-text confirmation in Antigravity / DeepSeek Harness.
 5. **Live Web/Electron Bridge:** For live websites or Electron `--remote-debugging-port` runtime inspection, switch to `horus-browser` (`--session <worktree-id>`).
 
 ## Lane 1 — First Moves (One Call Each — Paste & Run)
@@ -67,5 +67,5 @@ A=./app.apk; X=${TMPDIR:-/tmp}/re/apk; unzip -l "$A" | rg 'classes.*\.dex|lib/.*
 
 ## Progressive-Disclosure References
 - **24-Target CLI Router & Python Fallbacks:** Load `references/target-router.md`.
-- **Byte-Exact Matching Decompilation (`decomp.anything`):** Load `references/matching-decomp.md` for the `decomp` MCP loop (`claim_function` → `compile_and_diff` → `score == 0`), diff-marker → C hypothesis table, stall investigation protocol, and OpenCode/Antigravity/DSH setup.
+- **Byte-Exact Matching Decompilation (`Horus-Decompiler`):** Load `references/matching-decomp.md` for the `decomp` MCP loop (`claim_function` → `compile_and_diff` → `score == 0`), diff-marker → C hypothesis table, stall investigation protocol, and OpenCode/Antigravity/DSH setup.
 - **20 Architecture & Compiler Matching Guides (`references/decomp-guides/`):** Load ONLY the matching guide(s): `x86.md`, `cpp.md`, `structs.md`, `data.md`, `objdiff.md`, `fork.md`, `similarity.md`, `naming.md`, `m2c.md`, `mips.md`, `ppc.md`, `arm.md`, `aarch64.md`, `gcc-kmc.md`, `ido.md`, `mwcc.md`, `agbcc.md`, `n64.md`, `psx.md`, `ps2.md`.

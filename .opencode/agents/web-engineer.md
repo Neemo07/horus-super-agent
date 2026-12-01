@@ -38,6 +38,12 @@ permissions:
     resource: "figma-mcp"
     effect: allow
   - action: skill
+    resource: "modern-web-guidance"
+    effect: allow
+  - action: skill
+    resource: "horus-browser"
+    effect: allow
+  - action: skill
     resource: "diagram-design"
     effect: allow
   - action: skill

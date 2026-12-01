@@ -1,9 +1,9 @@
-# Byte-Exact Matching Decompilation (`decomp.anything` — OpenCode | Antigravity | DSH)
+# Byte-Exact Matching Decompilation (`Horus-Decompiler` — OpenCode | Antigravity | DSH)
 
 Use this lane when the goal is **C or C++ that compiles with the original compiler to the exact target bytes (`score == 0`)** — for Windows PE (`.exe`/`.dll` x86/x86_64 MSVC/MinGW/Clang-CL), Linux ELF (x86/x86_64), console ROMs/disc images (N64, PS1, PS2, GBA, GameCube/Wii, DS, Switch), or continuing a public decomp fork (`objdiff`/`dtk`/`splat`/`dsd`).
 
 ## 1. Setup & Enabling `decomp` MCP (Opt-In — Zero Default Tool Bloat)
-- **Install `decomp.anything` (ask user consent first via OpenCode `question` tool `header: "RE Tool"`):**
+- **Install `Horus-Decompiler` (ask user consent first via OpenCode `question` tool `header: "RE Tool"`):**
   - Linux / macOS: `curl -fsSL https://raw.githubusercontent.com/giveen/decomp.anything/main/install/install.sh | bash`
   - Windows (PowerShell): `irm https://raw.githubusercontent.com/giveen/decomp.anything/main/install/install.ps1 | iex`
 - **Connect to OpenCode / Antigravity / DeepSeek Harness:**

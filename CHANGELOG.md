@@ -1,3 +1,12 @@
+## [0.9.9] - 2026-12-01
+
+### Fixed — Agent Skill Permission Alignment & Routing Completeness
+- **Fixed Subagent Skill Permission Conflict:** Added explicit `skill: modern-web-guidance` and `skill: horus-browser` allow rules to `.opencode/agents/web-engineer.md` and `.opencode/agents/ui-gui-engineer.md` (both agents referenced those skills in their system prompts, which OpenCode V2 would otherwise deny without matching frontmatter permissions).
+- **Completed `AGENTS.md` §7 Routing Table:** Added explicit zero-overlap rows for `modern-web-guidance`, `horus-browser`, `open-code-review`, `horusrea`, `modern-c-mastery`, `native-gui-architecture`, and `cpp20-win32-re`.
+- **Permanent Regression Guard:** Added `test_v099_zero_agent_skill_permission_conflicts` (54/54 unit tests passing) asserting every skill mentioned in any subagent's prompt body is explicitly allowed in its frontmatter and that wildcard `shell: "*"` baselines always precede narrower shell rules.
+- **Fixed Corrupted Graphify Version String:** A blind `0.9.8 -> 0.9.9` release bump had rewritten Graphify's real upstream version `0.9.115` to the nonexistent `0.9.915` in `AGENTS.md`, `README.md` (4 places), and `.opencode/commands/graphify.md`. Restored to `0.9.115`, verified against the `graphifyy` PyPI release list (290 releases, `0.9.115` present, `0.9.915` absent).
+- **Restored Release Assets Dropped by the Rewrite:** Reinstated `.github/workflows/ci.yml`, `CONTRIBUTING.md`, `ruff.toml`, the root-anchored `.gitignore` (`/HANDOFF.md` so `references/handoff.md` is not ignored on case-insensitive filesystems), `.opencode/skills/horus-memory/references/handoff.md`, the `sys.stdout`/`sys.stderr` UTF-8 reconfigure guard in `scripts/horus_foundry.py`, and the README CI badge + Verify & Test + Contributing blocks.
+
 ## [0.9.8] - 2026-11-29
 
 ### Improved — Merged `decomp.anything` into `horusrea` (2-Lane Unified RE Hub — +0 New Skills, Zero Overlap)

@@ -1,4 +1,4 @@
-# Horus Super Agent v0.9.8 — DeepSeek Harness (DSH) Desktop App / Web UI Cordis MCP Patch
+# Horus Super Agent v0.9.9 — DeepSeek Harness (DSH) Desktop App / Web UI Cordis MCP Patch
 # Merge into: $DSH_HOME/profiles/<profile>/cordis.patch.yml (DSH reloads live).
 # Requires Node.js >= 22.5.0 for horus-context-mode built-in node:sqlite.
 - insert:
@@ -28,7 +28,7 @@
 #     transport: http
 #     url: https://mcp.figma.com/mcp
 
-# Optional: decomp.anything local MCP for byte-exact matching decompilation (uncomment to enable)
+# Optional: Horus-Decompiler local MCP for byte-exact matching decompilation (uncomment to enable)
 #   decomp:
 #     transport: stdio
 #     command: decomp
