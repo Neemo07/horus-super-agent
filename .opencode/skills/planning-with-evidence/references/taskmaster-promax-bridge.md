@@ -13,7 +13,7 @@ Before dispatching Wave 1 on any non-trivial plan, score every task `1–10`:
 - Keep one active feature/branch per tag or worktree (`horus/<branch>`) so parallel features never mix unrelated tasks.
 
 ## 3. Multi-Project Local Portfolio Dashboard (`/portfolio`)
-Launch the zero-dependency, loopback-only, CSP-hardened Node 22+ portfolio console (upgraded from TaskMasterProMax to read **Horus `task_plan.md` + `.horus/plan_state.json` `[PROVEN]`/`[UNPROVEN]` badges**, **TaskMasterProMax `.taskmaster/tasks/tasks.json`**, and **`.todo.md`**):
+Launch the zero-dependency, loopback-only, CSP-hardened Node 22+ portfolio console (upgraded from TaskMasterProMax to read **Horus `task_plan.md` + `evidence/state.json` `[PROVEN]`/`[UNPROVEN]` badges** (run `plan.py status` once to publish it), **TaskMasterProMax `.taskmaster/tasks/tasks.json`**, and **`.todo.md`**):
 ```bash
 node .opencode/dashboard/server.mjs              # http://127.0.0.1:8917/ (saves to ~/.horus-portfolio/portfolio.json)
 node .opencode/dashboard/demo.mjs --simulate     # Try 3 synthetic projects live

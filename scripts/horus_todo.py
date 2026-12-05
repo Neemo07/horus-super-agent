@@ -22,13 +22,12 @@ Usage:
   python scripts/horus_todo.py edit 1 "Wire OAuth refresh rotation + tests"
   python scripts/horus_todo.py remove 2
   python scripts/horus_todo.py analyze
-  python scripts/horus_todo.py promote [--phase "Phase 1: Backlog"]
+  python scripts/horus_todo.py promote [--phase "Backlog"]
   python scripts/horus_todo.py serve [--port 4178]
 """
 from __future__ import annotations
 
 import argparse
-import html
 import json
 import os
 import re
@@ -46,6 +45,8 @@ HEADER_MARKER = (
 TASK_RE = re.compile(r"^(\s*)([-*+])\s+\[( |x|X)\]\s+(.*?)\s*$")
 MAX_ITEMS = 200
 MAX_ITEM_LEN = 500
+MAX_BODY_BYTES = 256 * 1024
+PLAN_FIELD_RE = re.compile(r"\|(?=\s*(?:accept|deps|owns):)")
 
 
 def atomic_write(path: Path, text: str) -> None:
@@ -96,29 +97,39 @@ def serialize_todo(raw: str, items: list[dict]) -> str:
     if not parsed["managed"]:
         raise RuntimeError("unmanaged-file: .todo.md exists without todo marker or checklist lines; refusing to overwrite.")
 
+    def render(it: dict) -> str:
+        mark = "x" if it.get("done") else " "
+        return f"{it.get('indent', '')}{it.get('bullet', '-')} [{mark}] {it['text']}"
+
     lines = list(parsed["lines"])
-    task_positions = [it["line"] for it in parsed["items"]]
+    positions = [it["line"] for it in parsed["items"]]
+    kept: dict[int, dict] = {}
+    added: list[dict] = []
+    if any("line" in it for it in items):
+        # Match by original line, so deleting one item never moves others across headings.
+        for it in items:
+            line = it.get("line")
+            if line in positions and line not in kept:
+                kept[line] = it
+            else:
+                added.append(it)
+    else:
+        kept = dict(zip(positions, items))
+        added = items[len(positions):]
+
     new_lines: list[str] = []
-    written = 0
-
+    insert_at = None
     for idx, ln in enumerate(lines):
-        if idx in task_positions:
-            if written < len(items):
-                it = items[written]
-                mark = "x" if it.get("done") else " "
-                new_lines.append(f"{it.get('indent', '')}{it.get('bullet', '-')} [{mark}] {it['text']}")
-                written += 1
-            # Else item was deleted: omit this old task line
-        else:
+        if idx not in positions:
             new_lines.append(ln)
-
-    # Append any extra newly added items right after the last original task line (or at end)
-    if written < len(items):
-        extras = [
-            f"{it.get('indent', '')}{it.get('bullet', '-')} [{'x' if it.get('done') else ' '}] {it['text']}"
-            for it in items[written:]
-        ]
-        new_lines.extend(extras)
+            continue
+        if idx in kept:
+            new_lines.append(render(kept[idx]))
+        if idx == positions[-1]:
+            insert_at = len(new_lines)
+    if insert_at is None:
+        insert_at = len(new_lines)
+    new_lines[insert_at:insert_at] = [render(it) for it in added]
 
     return "\n".join(new_lines).rstrip("\n") + "\n"
 
@@ -159,7 +170,7 @@ def load_state(repo_root: Path, filename: str = ".todo.md") -> dict:
     # Guard against path traversal outside repo_root
     if repo_root.resolve() not in p.parents and p != repo_root.resolve():
         raise RuntimeError(f"Todo file must stay inside project root: {filename}")
-    raw = p.read_text(encoding="utf-8") if p.exists() else ""
+    raw = p.read_text(encoding="utf-8-sig") if p.exists() else ""
     parsed = parse_todo_text(raw)
     done = sum(1 for it in parsed["items"] if it["done"])
     total = len(parsed["items"])
@@ -183,12 +194,17 @@ def save_items(repo_root: Path, filename: str, items: list[dict], git_track: boo
         text = re.sub(r"[\r\n]+", " ", str(it.get("text", "")).strip())[:MAX_ITEM_LEN]
         if not text:
             continue
-        cleaned.append({
+        indent = str(it.get("indent", ""))
+        bullet = it.get("bullet", "-")
+        entry = {
             "done": bool(it.get("done", False)),
             "text": text,
-            "indent": it.get("indent", ""),
-            "bullet": it.get("bullet", "-"),
-        })
+            "indent": indent if not indent.strip() else "",
+            "bullet": bullet if bullet in ("-", "*", "+") else "-",
+        }
+        if isinstance(it.get("line"), int):
+            entry["line"] = it["line"]
+        cleaned.append(entry)
     st = load_state(repo_root, filename)
     if st["exists"] and not st["managed"]:
         raise RuntimeError("unmanaged-file: .todo.md has no checklist lines or todo marker; refusing to overwrite.")
@@ -219,21 +235,37 @@ def build_analysis_prompt(state: dict) -> str:
 
 
 def promote_to_task_plan(repo_root: Path, filename: str, phase: str) -> tuple[int, Path]:
+    """Append open todo items that are not in task_plan.md yet, as plan.py tasks."""
     st = load_state(repo_root, filename)
-    open_items = [it["text"] for it in st["items"] if not it["done"]]
     tp = repo_root / "task_plan.md"
-    if not open_items:
-        return 0, tp
-
     if tp.exists():
-        txt = tp.read_text(encoding="utf-8")
+        txt = tp.read_text(encoding="utf-8-sig")
     else:
         txt = "# Task Plan\n\n## Goal\nDeliver verified items promoted from `.todo.md`.\n"
 
-    # Determine next phase/task numbers cleanly
-    existing_ids = re.findall(r"- \[[ ~x!]\] T(\d+)\.(\d+)", txt)
-    phase_num = max((int(a) for a, _ in existing_ids), default=0) + 1
-    lines = [f"\n## {phase}"]
+    planned = {
+        re.split(r"\s+\|\s*(?:accept|deps|owns):", title)[0].strip()
+        for title in re.findall(r"^- \[[ ~x!]\] T\d+(?:\.\d+)* (?:\[T[123]\] )?(.+)$", txt, re.M)
+    }
+    open_items: list[str] = []
+    for it in st["items"]:
+        if it["done"]:
+            continue
+        # A "| accept:" inside the todo text must not be read as a plan.py field.
+        text = PLAN_FIELD_RE.sub("/", it["text"]).strip()
+        if text and text not in planned:
+            planned.add(text)
+            open_items.append(text)
+    if not open_items:
+        return 0, tp
+
+    ids = re.findall(r"^- \[[ ~x!]\] T(\d+)", txt, re.M)
+    phase_num = max((int(a) for a in ids), default=0) + 1
+    # plan.py only reads headings that start with "Phase ".
+    heading = " ".join(phase.split()) or "Promoted from .todo.md"
+    if not heading.startswith("Phase "):
+        heading = f"Phase {phase_num}: {heading}"
+    lines = [f"\n## {heading}"]
     for i, text in enumerate(open_items, start=1):
         lines.append(f"- [ ] T{phase_num}.{i} {text} | accept: verified via build/test")
     atomic_write(tp, txt.rstrip() + "\n" + "\n".join(lines) + "\n")
@@ -313,7 +345,7 @@ function render(data) {
   });
 }
 async function load() { const d = await api('/api/state'); if (d.ok) render(d); }
-async function save() { const d = await api('/api/save', { items }); if (d.ok) render(d); else toast('Error: ' + d.error); }
+async function save() { const d = await api('/api/save', { items, mtime: lastMtime }); if (d.ok) return render(d); toast('Error: ' + d.error); await load(); }
 document.getElementById('btnAdd').onclick = () => {
   const inp = document.getElementById('newTask'); const v = inp.value.trim(); if (!v) return;
   items.push({ done: false, text: v }); inp.value = ''; save();
@@ -334,60 +366,118 @@ setInterval(async () => { const d = await api('/api/state'); if (d.ok && d.mtime
 """
 
 
-def serve_sidebar(repo_root: Path, filename: str, port: int, git_track: bool) -> None:
-    class Handler(BaseHTTPRequestHandler):
-        def log_message(self, format, *args):
-            pass
+def state_payload(st: dict) -> dict:
+    return {"ok": True, "items": st["items"], "counts": st["counts"], "mtime": st["mtime"], "git": st["git"]}
 
-        def _json(self, code: int, obj: dict) -> None:
-            raw = json.dumps(obj).encode("utf-8")
-            self.send_response(code)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(raw)))
-            self.end_headers()
-            self.wfile.write(raw)
 
-        def do_GET(self):
+def api_state(repo_root: Path, filename: str) -> tuple[int, dict]:
+    st = load_state(repo_root, filename)
+    st["git"] = inspect_and_stage_git(repo_root, filename, stage=False)
+    return 200, state_payload(st)
+
+
+def api_analyze(repo_root: Path, filename: str) -> tuple[int, dict]:
+    st = load_state(repo_root, filename)
+    if st["counts"]["open"] == 0:
+        return 200, {"ok": False, "error": "No open tasks to analyze."}
+    return 200, {"ok": True, "prompt": build_analysis_prompt(st)}
+
+
+def api_save(repo_root: Path, filename: str, git_track: bool, body: dict) -> tuple[int, dict]:
+    items = body.get("items")
+    if not isinstance(items, list) or not all(isinstance(i, dict) for i in items):
+        raise ValueError("items must be a list of objects")
+    seen = body.get("mtime")
+    if seen is not None and seen != load_state(repo_root, filename)["mtime"]:
+        return 409, {"ok": False, "error": f"{filename} changed on disk; reloaded, please retry"}
+    return 200, state_payload(save_items(repo_root, filename, items, git_track=git_track))
+
+
+def api_promote(repo_root: Path, filename: str, body: dict) -> tuple[int, dict]:
+    cnt, tp = promote_to_task_plan(repo_root, filename, str(body.get("phase", "Promoted from .todo.md")))
+    return 200, {"ok": True, "count": cnt, "path": str(tp)}
+
+
+class SidebarServer(HTTPServer):
+    """Loopback server bound to one project's todo file."""
+
+    def __init__(self, port: int, repo_root: Path, filename: str, git_track: bool):
+        super().__init__(("127.0.0.1", port), SidebarHandler)
+        self.repo_root = repo_root
+        self.filename = filename
+        self.git_track = git_track
+
+
+class SidebarHandler(BaseHTTPRequestHandler):
+    def log_message(self, format, *args):
+        pass
+
+    def _send(self, code: int, content_type: str, raw: bytes) -> None:
+        self.send_response(code)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def _json(self, code: int, obj: dict) -> None:
+        self._send(code, "application/json", json.dumps(obj).encode("utf-8"))
+
+    def _trusted(self) -> bool:
+        """Loopback binding alone does not stop other websites open in the same browser."""
+        bound = self.server.server_address[1]
+        hosts = {f"127.0.0.1:{bound}", f"localhost:{bound}"}
+        if self.headers.get("Host", "") not in hosts:
+            return False
+        origin = self.headers.get("Origin")
+        return origin is None or origin in {f"http://{h}" for h in hosts}
+
+    def do_GET(self):
+        if not self._trusted():
+            self._json(403, {"ok": False, "error": "forbidden-origin"})
+            return
+        routes = {"/api/state": api_state, "/api/analyze": api_analyze}
+        try:
             if self.path == "/":
-                raw = SIDEBAR_HTML.encode("utf-8")
-                self.send_response(200)
-                self.send_header("Content-Type", "text/html; charset=utf-8")
-                self.send_header("Content-Length", str(len(raw)))
-                self.end_headers()
-                self.wfile.write(raw)
+                self._send(200, "text/html; charset=utf-8", SIDEBAR_HTML.encode("utf-8"))
                 return
-            if self.path == "/api/state":
-                st = load_state(repo_root, filename)
-                st["git"] = inspect_and_stage_git(repo_root, filename, stage=False)
-                self._json(200, {"ok": True, "items": st["items"], "counts": st["counts"], "mtime": st["mtime"], "git": st["git"]})
+            if self.path in routes:
+                self._json(*routes[self.path](self.server.repo_root, self.server.filename))
                 return
-            if self.path == "/api/analyze":
-                st = load_state(repo_root, filename)
-                if st["counts"]["open"] == 0:
-                    self._json(200, {"ok": False, "error": "No open tasks to analyze."})
-                    return
-                self._json(200, {"ok": True, "prompt": build_analysis_prompt(st)})
-                return
-            self._json(404, {"ok": False, "error": "not-found"})
+        except Exception as exc:
+            self._json(400, {"ok": False, "error": str(exc)})
+            return
+        self._json(404, {"ok": False, "error": "not-found"})
 
-        def do_POST(self):
+    def do_POST(self):
+        if not self._trusted():
+            self._json(403, {"ok": False, "error": "forbidden-origin"})
+            return
+        if self.headers.get("Content-Type", "").split(";")[0].strip().lower() != "application/json":
+            self._json(415, {"ok": False, "error": "content-type must be application/json"})
+            return
+        try:
             length = int(self.headers.get("Content-Length", "0"))
-            body = json.loads(self.rfile.read(length).decode("utf-8") or "{}") if length else {}
-            try:
-                if self.path == "/api/save":
-                    st = save_items(repo_root, filename, body.get("items", []), git_track=git_track)
-                    self._json(200, {"ok": True, "items": st["items"], "counts": st["counts"], "mtime": st["mtime"], "git": st["git"]})
-                    return
-                if self.path == "/api/promote":
-                    cnt, tp = promote_to_task_plan(repo_root, filename, body.get("phase", "Phase 1: Promoted from .todo.md"))
-                    self._json(200, {"ok": True, "count": cnt, "path": str(tp)})
-                    return
-            except Exception as exc:
-                self._json(400, {"ok": False, "error": str(exc)})
+            if not 0 <= length <= MAX_BODY_BYTES:
+                self._json(413, {"ok": False, "error": "request-too-large"})
                 return
-            self._json(404, {"ok": False, "error": "not-found"})
+            body = json.loads(self.rfile.read(length).decode("utf-8") or "{}") if length else {}
+            if not isinstance(body, dict):
+                raise ValueError("request body must be a JSON object")
+            srv = self.server
+            if self.path == "/api/save":
+                self._json(*api_save(srv.repo_root, srv.filename, srv.git_track, body))
+                return
+            if self.path == "/api/promote":
+                self._json(*api_promote(srv.repo_root, srv.filename, body))
+                return
+        except Exception as exc:
+            self._json(400, {"ok": False, "error": str(exc)})
+            return
+        self._json(404, {"ok": False, "error": "not-found"})
 
-    srv = HTTPServer(("127.0.0.1", port), Handler)
+
+def serve_sidebar(repo_root: Path, filename: str, port: int, git_track: bool) -> None:
+    srv = SidebarServer(port, repo_root, filename, git_track)
     print(f"Horus Todo live sidebar listening at http://127.0.0.1:{port} (watching {repo_root / filename})")
     try:
         srv.serve_forever()
@@ -397,7 +487,7 @@ def serve_sidebar(repo_root: Path, filename: str, port: int, git_track: bool) ->
         srv.server_close()
 
 
-def main(argv: list[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="Horus Todo — Git-tracked .todo.md checklist & AI requirement analyzer.")
     ap.add_argument("--dir", default=".", help="Project root directory (default: current)")
     ap.add_argument("--file", default=".todo.md", help="Relative todo filename (default: .todo.md)")
@@ -411,67 +501,91 @@ def main(argv: list[str] | None = None) -> int:
     p_rm = sp.add_parser("remove", help="Remove task #N"); p_rm.add_argument("index", type=int)
     sp.add_parser("analyze", help="Output structured AI Requirement Analysis prompt for OpenCode")
     p_pro = sp.add_parser("promote", help="Promote open .todo.md items into task_plan.md (plan.py format)")
-    p_pro.add_argument("--phase", default="Phase 1: Promoted from .todo.md")
+    p_pro.add_argument("--phase", default="Promoted from .todo.md")
     p_srv = sp.add_parser("serve", help="Start live-reloading local browser sidebar UI")
     p_srv.add_argument("--port", type=int, default=4178)
+    return ap
 
-    args = ap.parse_args(argv)
-    repo_root = Path(args.dir).resolve()
-    git_track = not args.no_git
 
-    if args.cmd == "list":
-        st = load_state(repo_root, args.file)
-        g = inspect_and_stage_git(repo_root, args.file, stage=False)
-        c = st["counts"]
-        git_tag = "git:tracked" if g["tracked"] else ("git:IGNORED" if g["ignored"] else ("git:untracked" if g["in_git"] else "no-git"))
-        print(f"Horus Todo ({args.file}) — {c['done']}/{c['total']} done [{git_tag}]")
-        for i, it in enumerate(st["items"], start=1):
-            mark = "x" if it["done"] else " "
-            print(f"  {i:>2}. [{mark}] {it['text']}")
-        return 0
-
-    if args.cmd == "add":
-        st = load_state(repo_root, args.file)
-        items = list(st["items"]) + [{"done": False, "text": args.text}]
-        after = save_items(repo_root, args.file, items, git_track=git_track)
-        print(f"Added #{after['counts']['total']}: {args.text}")
-        return 0
-
-    if args.cmd in ("toggle", "edit", "remove"):
-        st = load_state(repo_root, args.file)
-        items = list(st["items"])
-        idx = args.index - 1
-        if idx < 0 or idx >= len(items):
-            print(f"ERROR: task index {args.index} out of range (1..{len(items)})", file=sys.stderr)
-            return 1
-        if args.cmd == "toggle":
-            items[idx]["done"] = not items[idx]["done"]
-        elif args.cmd == "edit":
-            items[idx]["text"] = args.text
-        else:
-            items.pop(idx)
-        save_items(repo_root, args.file, items, git_track=git_track)
-        print(f"Updated {args.file} ({args.cmd} #{args.index})")
-        return 0
-
-    if args.cmd == "analyze":
-        st = load_state(repo_root, args.file)
-        if st["counts"]["open"] == 0:
-            print("No open tasks in .todo.md to analyze.")
-            return 0
-        print(build_analysis_prompt(st))
-        return 0
-
-    if args.cmd == "promote":
-        cnt, tp = promote_to_task_plan(repo_root, args.file, args.phase)
-        print(f"Promoted {cnt} open task(s) from {args.file} -> {tp.name}")
-        return 0
-
-    if args.cmd == "serve":
-        serve_sidebar(repo_root, args.file, args.port, git_track=git_track)
-        return 0
-
+def cmd_list(repo_root: Path, args: argparse.Namespace) -> int:
+    st = load_state(repo_root, args.file)
+    g = inspect_and_stage_git(repo_root, args.file, stage=False)
+    c = st["counts"]
+    git_tag = "git:tracked" if g["tracked"] else ("git:IGNORED" if g["ignored"] else ("git:untracked" if g["in_git"] else "no-git"))
+    print(f"Horus Todo ({args.file}) — {c['done']}/{c['total']} done [{git_tag}]")
+    for i, it in enumerate(st["items"], start=1):
+        mark = "x" if it["done"] else " "
+        print(f"  {i:>2}. [{mark}] {it['text']}")
     return 0
+
+
+def cmd_add(repo_root: Path, args: argparse.Namespace) -> int:
+    st = load_state(repo_root, args.file)
+    items = list(st["items"]) + [{"done": False, "text": args.text}]
+    after = save_items(repo_root, args.file, items, git_track=not args.no_git)
+    print(f"Added #{after['counts']['total']}: {args.text}")
+    return 0
+
+
+def cmd_change(repo_root: Path, args: argparse.Namespace) -> int:
+    """toggle / edit / remove one task by its 1-based number."""
+    st = load_state(repo_root, args.file)
+    items = list(st["items"])
+    idx = args.index - 1
+    if idx < 0 or idx >= len(items):
+        print(f"ERROR: task index {args.index} out of range (1..{len(items)})", file=sys.stderr)
+        return 1
+    if args.cmd == "toggle":
+        items[idx]["done"] = not items[idx]["done"]
+    elif args.cmd == "edit":
+        items[idx]["text"] = args.text
+    else:
+        items.pop(idx)
+    save_items(repo_root, args.file, items, git_track=not args.no_git)
+    print(f"Updated {args.file} ({args.cmd} #{args.index})")
+    return 0
+
+
+def cmd_analyze(repo_root: Path, args: argparse.Namespace) -> int:
+    st = load_state(repo_root, args.file)
+    if st["counts"]["open"] == 0:
+        print("No open tasks in .todo.md to analyze.")
+        return 0
+    print(build_analysis_prompt(st))
+    return 0
+
+
+def cmd_promote(repo_root: Path, args: argparse.Namespace) -> int:
+    cnt, tp = promote_to_task_plan(repo_root, args.file, args.phase)
+    print(f"Promoted {cnt} open task(s) from {args.file} -> {tp.name}")
+    return 0
+
+
+def cmd_serve(repo_root: Path, args: argparse.Namespace) -> int:
+    serve_sidebar(repo_root, args.file, args.port, git_track=not args.no_git)
+    return 0
+
+
+COMMANDS = {
+    "list": cmd_list,
+    "add": cmd_add,
+    "toggle": cmd_change,
+    "edit": cmd_change,
+    "remove": cmd_change,
+    "analyze": cmd_analyze,
+    "promote": cmd_promote,
+    "serve": cmd_serve,
+}
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        return COMMANDS[args.cmd](Path(args.dir).resolve(), args)
+    except (RuntimeError, OSError) as exc:
+        # Refusals (unmanaged file, path outside the project, port in use) are user errors, not crashes.
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

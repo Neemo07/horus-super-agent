@@ -55,6 +55,15 @@ Manage autonomous parallel background workers from your phone or desktop using *
    python scripts/horus_foundry.py run --runner opencode --variant high --workers 2 --mode staged --merge pr
    ```
 
+## Merge Modes (apply after `validate` or `oneshot`)
+| `--merge` | Result on success | When a merge is not safe |
+| :--- | :--- | :--- |
+| `pr` (default) | `∞ Awaiting Merge`; you review, push, and open the PR | not applicable |
+| `merge` | `git merge --no-ff` into the branch checked out in `--dir`, then `∞ Done` | `∞ Blocked` |
+| `auto` | same as `merge` | `∞ Awaiting Merge` |
+
+Foundry never pushes. A merge is refused when the worktree or main checkout has uncommitted changes, the branch has no commits, or git reports a conflict (the merge is aborted). Ticket text reaches workers fenced as untrusted data. Claims are not atomic, so run one Foundry process per Linear team.
+
 ## Interactive Workflow
 When the user invokes `/horus-foundry`, use OpenCode's native `question` tool (`header: "Foundry"`, or Antigravity/DSH native prompt) to choose:
 - `Check Queue & Status (Recommended)` — run `horus_foundry.py status`

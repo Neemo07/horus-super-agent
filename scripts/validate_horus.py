@@ -12,7 +12,6 @@ from __future__ import annotations
 import argparse
 import ast
 import json
-import os
 import re
 import sys
 from pathlib import Path
@@ -21,7 +20,6 @@ ROOT = Path(__file__).resolve().parent.parent
 
 NESTED = ROOT / ".opencode"
 BASE = NESTED if NESTED.is_dir() else ROOT
-LAYOUT = "project" if NESTED.is_dir() else "global"
 
 REQUIRED_VIBE_TEMPLATES = [
     "AGENTS.template.md",
@@ -67,6 +65,7 @@ REQUIRED_COMMANDS = [
     "horus-status.md",
     "horus-resume.md",
     "horus-review.md",
+    "rigor.md",
 ]
 
 REQUIRED_CONTEXT_MODE_FILES = [
@@ -121,6 +120,48 @@ def v2_permissions(cfg: dict) -> list[dict]:
     return []
 
 
+def agent_rules(fm: str) -> set[tuple[str, str, str]]:
+    """(action, resource, effect) rules from V2 `permissions:` or V1 `permission:` frontmatter."""
+    rules: set[tuple[str, str, str]] = set()
+    block = re.search(r"^permissions:\s*\n((?:[ \t]+.*\n?|\s*\n)*)", fm, re.M)
+    if block:
+        rule: dict[str, str] = {}
+        for line in block.group(1).splitlines():
+            m = re.match(r"\s*(-\s+)?(action|resource|effect):\s*(.+?)\s*$", line)
+            if not m:
+                continue
+            if m.group(1):
+                rule = {}
+            rule[m.group(2)] = m.group(3).strip("\"'")
+            if len(rule) == 3:
+                rules.add((rule["action"], rule["resource"], rule["effect"]))
+        return rules
+    block = re.search(r"^permission:\s*\n((?:[ \t]+.*\n?|\s*\n)*)", fm, re.M)
+    if block:
+        names = {"bash": "shell", "task": "subagent"}
+        action = ""
+        for line in block.group(1).splitlines():
+            m = re.match(r"^(\s+)(\"[^\"]*\"|[^:\s]+):\s*(\S*)\s*$", line)
+            if not m:
+                continue
+            indent, key, value = len(m.group(1)), m.group(2).strip("\"'"), m.group(3).strip("\"'")
+            if indent == 2:
+                action = names.get(key, key)
+                if value:
+                    rules.add((action, "*", value))
+            elif value:
+                rules.add((action, key, value))
+    return rules
+
+
+# MCP tools that run arbitrary commands or destroy data; read-only agents must not have them.
+UNSAFE_MCP_ACTIONS = (
+    "horus-context-mode_ctx_execute",
+    "horus-context-mode_ctx_batch",
+    "horus-context-mode_ctx_purge",
+)
+
+
 def find_opencode_config(root: Path) -> Path | None:
     for name in ("opencode.jsonc", "opencode.json"):
         p = root / name
@@ -129,11 +170,24 @@ def find_opencode_config(root: Path) -> Path | None:
     return None
 
 
-def validate_skills_dir(skills_dir: Path, fail) -> list[Path]:
+def owned_files(base: Path, kind: str) -> set[str] | None:
+    """Names Horus installed under `base`, or None when everything should be checked."""
+    try:
+        data = json.loads((base / "horus-manifest.json").read_text(encoding="utf-8"))
+        return set(data[kind]) or None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def validate_skills_dir(skills_dir: Path, fail, only: set[str] | None = None) -> list[Path]:
     if not skills_dir.is_dir():
         fail(f"Missing skills directory: {skills_dir}")
         return []
     skill_dirs = sorted(p for p in skills_dir.iterdir() if p.is_dir())
+    if only is not None:
+        for missing in sorted(only - {p.name for p in skill_dirs}):
+            fail(f"Missing installed skill: {skills_dir / missing}")
+        skill_dirs = [p for p in skill_dirs if p.name in only]
     if not skill_dirs:
         fail(f"No skills found in {skills_dir}")
         return []
@@ -161,7 +215,7 @@ def validate_skills_dir(skills_dir: Path, fail) -> list[Path]:
             fail(f"skills/{sd.name}/SKILL.md empty body")
 
     seen_playbooks: dict[str, list[str]] = {}
-    for sub in sorted(skills_dir.rglob("SKILL.md")):
+    for sub in sorted(s for sd in skill_dirs for s in sd.rglob("SKILL.md")):
         if sub.parent.parent == skills_dir:
             continue
         seen_playbooks.setdefault(sub.parent.name, []).append(sub.relative_to(skills_dir).as_posix())
@@ -202,14 +256,7 @@ def validate_python_scripts(root: Path, skills_dir: Path, fail) -> None:
                 fail(f"Python syntax error in {pt}: {exc}")
 
 
-def validate_opencode(root: Path, allow_models: bool) -> list[str]:
-    errors: list[str] = []
-    fail = errors.append
-
-    nested = root / ".opencode"
-    base = nested if nested.is_dir() else root
-    layout = "project" if nested.is_dir() else "global"
-
+def check_opencode_config(root: Path, fail) -> None:
     jsonc_path = find_opencode_config(root)
     if jsonc_path is None:
         fail(f"Missing opencode.jsonc or opencode.json in {root}")
@@ -234,8 +281,31 @@ def validate_opencode(root: Path, allow_models: bool) -> list[str]:
         except Exception as exc:
             fail(f"opencode.v1.json parse error: {exc}")
 
+
+def check_agent_permissions(name: str, rules, fail) -> None:
+    """Only `horus` may ask or dispatch; read-only subagents may not run anything."""
+    if name == "horus.md":
+        if ("question", "*", "allow") not in rules:
+            fail("horus.md must explicitly allow the `question` tool")
+        return
+    if ("question", "*", "deny") not in rules:
+        fail(f"{name}: subagent must explicitly deny `question` tool")
+    if ("subagent", "*", "deny") not in rules:
+        fail(f"{name}: subagent must explicitly deny `subagent` tool")
+    if ("edit", "*", "deny") in rules:
+        if ("shell", "*", "deny") not in rules:
+            fail(f"{name}: read-only subagent must explicitly deny `shell: \"*\"` baseline")
+        for action in UNSAFE_MCP_ACTIONS:
+            if (action, "*", "deny") not in rules:
+                fail(f"{name}: read-only subagent must explicitly deny `{action}`")
+
+
+def check_agents(base: Path, allow_models: bool, fail) -> list[Path]:
     agents_dir = base / "agents"
     agent_files = sorted(agents_dir.glob("*.md")) if agents_dir.is_dir() else []
+    owned = owned_files(base, "agents")
+    if owned is not None:
+        agent_files = [a for a in agent_files if a.name in owned]
     if not agent_files:
         fail("No agent files found in agents/")
     for af in agent_files:
@@ -248,22 +318,11 @@ def validate_opencode(root: Path, allow_models: bool) -> list[str]:
             fail(f"{af.name}: empty prompt body")
         if not allow_models and re.search(r"^model:\s*\S+", fm, re.M):
             fail(f"{af.name}: hardcoded model: found in frontmatter (must be selected in session)")
-        if af.name == "horus.md":
-            if not re.search(r"action:\s*question\s*\n\s*resource:\s*\"?\*\"?\s*\n\s*effect:\s*allow", fm):
-                fail("horus.md must explicitly allow the `question` tool")
-        else:
-            if not re.search(r"action:\s*question\s*\n\s*resource:\s*\"?\*\"?\s*\n\s*effect:\s*deny", fm):
-                fail(f"{af.name}: subagent must explicitly deny `question` tool")
-            if not re.search(r"action:\s*subagent\s*\n\s*resource:\s*\"?\*\"?\s*\n\s*effect:\s*deny", fm):
-                fail(f"{af.name}: subagent must explicitly deny `subagent` tool")
-            if re.search(r"action:\s*edit\s*\n\s*resource:\s*\"?\*\"?\s*\n\s*effect:\s*deny", fm):
-                if not re.search(r"action:\s*shell\s*\n\s*resource:\s*\"?\*\"?\s*\n\s*effect:\s*deny", fm):
-                    fail(f"{af.name}: read-only subagent must explicitly deny `shell: \"*\"` baseline")
+        check_agent_permissions(af.name, agent_rules(fm), fail)
+    return agent_files
 
-    skills_dir = base / "skills"
-    skill_dirs = validate_skills_dir(skills_dir, fail)
 
-    cmds_dir = base / "commands"
+def check_commands(cmds_dir: Path, fail) -> None:
     for cmd in REQUIRED_COMMANDS:
         cp = cmds_dir / cmd
         if not cp.exists():
@@ -276,6 +335,8 @@ def validate_opencode(root: Path, allow_models: bool) -> list[str]:
         except Exception as exc:
             fail(f"commands/{cmd}: {exc}")
 
+
+def check_skill_resources(skills_dir: Path, fail) -> None:
     vibe_dir = skills_dir / "vibe"
     for tpl in REQUIRED_VIBE_TEMPLATES:
         if not (vibe_dir / "templates" / tpl).exists():
@@ -289,6 +350,21 @@ def validate_opencode(root: Path, allow_models: bool) -> list[str]:
         if not (graphify_refs / gref).exists():
             fail(f"Missing Graphify reference: skills/graphify/references/{gref}")
 
+
+def validate_opencode(root: Path, allow_models: bool) -> list[str]:
+    errors: list[str] = []
+    fail = errors.append
+
+    nested = root / ".opencode"
+    base = nested if nested.is_dir() else root
+    layout = "project" if nested.is_dir() else "global"
+
+    check_opencode_config(root, fail)
+    agent_files = check_agents(base, allow_models, fail)
+    skills_dir = base / "skills"
+    skill_dirs = validate_skills_dir(skills_dir, fail, owned_files(base, "skills"))
+    check_commands(base / "commands", fail)
+    check_skill_resources(skills_dir, fail)
     validate_context_mode(base / "context-mode", fail)
     validate_python_scripts(root, skills_dir, fail)
 
@@ -310,7 +386,7 @@ def validate_antigravity(root: Path) -> list[str]:
     base = nested if nested.is_dir() else root
     layout = "antigravity/project" if nested.is_dir() else "antigravity/global"
 
-    skill_dirs = validate_skills_dir(base / "skills", fail)
+    skill_dirs = validate_skills_dir(base / "skills", fail, owned_files(base, "skills"))
     agents = sorted((base / "agents").glob("*.md")) if (base / "agents").is_dir() else []
     if len(agents) < 7:
         fail(f"Antigravity agents/ expected >=7 files, found {len(agents)}")
@@ -368,7 +444,7 @@ def validate_dsh(root: Path) -> list[str]:
         skills_dir = root.parent / "skills"
         layout = "dsh/global"
 
-    skill_dirs = validate_skills_dir(skills_dir, fail)
+    skill_dirs = validate_skills_dir(skills_dir, fail, owned_files(base, "skills"))
     agents = sorted((base / "agents").glob("*.md")) if (base / "agents").is_dir() else []
     if len(agents) < 7:
         fail(f"DSH agents/ expected >=7 files, found {len(agents)}")
@@ -404,9 +480,19 @@ def detect_harnesses(root: Path) -> list[str]:
     found: list[str] = []
     if (root / ".opencode").is_dir() or find_opencode_config(root) is not None:
         found.append("opencode")
-    if (root / ".agents").is_dir() or ((root / "rules" / "horus.md").exists() and (root / "workflows").is_dir()):
+    # A user's own .agents/ or .dsh/ folder is not a Horus install: require a file Horus writes.
+    agents_dir, dsh_dir = root / ".agents", root / ".dsh"
+    if (
+        (agents_dir / "horus-manifest.json").exists()
+        or (agents_dir / "rules" / "horus.md").exists()
+        or ((root / "rules" / "horus.md").exists() and (root / "workflows").is_dir())
+    ):
         found.append("antigravity")
-    if (root / ".dsh").is_dir() or (root / "cordis.patch.yml").exists():
+    if (
+        (dsh_dir / "horus-manifest.json").exists()
+        or (dsh_dir / "cordis.patch.yml").exists()
+        or (root / "cordis.patch.yml").exists()
+    ):
         found.append("dsh")
     return found or ["opencode"]
 

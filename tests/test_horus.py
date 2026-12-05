@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -30,6 +31,15 @@ def run_py(script: Path, *args: str, cwd: Path | None = None) -> subprocess.Comp
         capture_output=True,
         text=True,
     )
+
+
+def require_yaml(test):
+    """PyYAML is optional: skip the YAML assertions rather than fail without it."""
+    try:
+        import yaml
+    except ImportError:
+        test.skipTest("PyYAML not installed")
+    return yaml
 
 
 class TestValidateHorus(unittest.TestCase):
@@ -272,7 +282,7 @@ class TestValidateHorus(unittest.TestCase):
         self.assertIn("Parallel-first execution", agents_md)
         self.assertIn("4-Layer Memory", agents_md)
         horus_md = (REPO_ROOT / ".opencode" / "agents" / "horus.md").read_text(encoding="utf-8")
-        self.assertIn("v0.10.1", horus_md)
+        self.assertIn("v0.11.2", horus_md)
         self.assertIn("Parallel-first discovery", horus_md)
         self.assertIn("horus-memory", horus_md)
         reviewer_md = (REPO_ROOT / ".opencode" / "agents" / "reviewer.md").read_text(encoding="utf-8")
@@ -281,6 +291,21 @@ class TestValidateHorus(unittest.TestCase):
         for agent_name in ("architect.md", "reviewer.md", "c-engineer.md", "web-engineer.md", "ui-gui-engineer.md", "re-analyst.md"):
             body = (REPO_ROOT / ".opencode" / "agents" / agent_name).read_text(encoding="utf-8")
             self.assertIn("Parallel-First", body, f"{agent_name} missing Parallel-First grounding rule")
+
+    def test_v0110_critical_thinking_skill_is_wired_in(self) -> None:
+        skill_dir = REPO_ROOT / ".opencode" / "skills" / "autonomous-critical-thinking"
+        body = (skill_dir / "SKILL.md").read_text(encoding="utf-8")
+        for ref in re.findall(r"`(references/[\w.-]+\.md)`", body):
+            self.assertTrue((skill_dir / ref).is_file(), f"skill points at missing {ref}")
+        plan_py = (REPO_ROOT / ".opencode" / "skills" / "planning-with-evidence" / "scripts" / "plan.py").read_text(encoding="utf-8")
+        for flag in ("--hypothesis", "--proved", "--not-proved", "--why", "--revisit"):
+            self.assertIn(flag, body)
+            self.assertIn(f'"{flag}"', plan_py, f"skill documents {flag} but plan.py lacks it")
+        agents = REPO_ROOT / ".opencode" / "agents"
+        for name in ("c-engineer", "web-engineer", "ui-gui-engineer", "re-analyst"):
+            self.assertIn('resource: "autonomous-critical-thinking"', (agents / f"{name}.md").read_text(encoding="utf-8"), name)
+        self.assertIn("autonomous-critical-thinking", (REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8"))
+        self.assertIn("autonomous-critical-thinking", (REPO_ROOT / ".opencode" / "commands" / "rigor.md").read_text(encoding="utf-8"))
 
     def test_antigravity_project_and_global_install(self) -> None:
         if os.name == "nt":
@@ -293,7 +318,7 @@ class TestValidateHorus(unittest.TestCase):
             self.assertIn("HORUS VALIDATION PASSED (antigravity/project)", r1.stdout)
             self.assertTrue((proj / "GEMINI.md").exists())
             self.assertTrue((proj / ".agents" / "rules" / "horus.md").exists())
-            self.assertEqual(len(list((proj / ".agents" / "workflows").glob("*.md"))), 25)
+            self.assertEqual(len(list((proj / ".agents" / "workflows").glob("*.md"))), 26)
             mcp = json.loads((proj / ".agents" / "mcp_config.json").read_text(encoding="utf-8"))
             self.assertIn("horus-context-mode", mcp["mcpServers"])
 
@@ -312,7 +337,7 @@ class TestValidateHorus(unittest.TestCase):
     def test_dsh_project_global_and_all_harnesses_install(self) -> None:
         if os.name == "nt":
             self.skipTest("bash installer test runs on POSIX")
-        import yaml
+        yaml = require_yaml(self)
         with tempfile.TemporaryDirectory() as tmp:
             proj = Path(tmp) / "dsh_proj"
             proj.mkdir()
@@ -379,7 +404,7 @@ class TestValidateHorus(unittest.TestCase):
     def test_standalone_global_all_harnesses_works_for_every_app(self) -> None:
         if os.name == "nt":
             self.skipTest("bash installer test runs on POSIX")
-        import yaml
+        yaml = require_yaml(self)
         with tempfile.TemporaryDirectory() as tmp:
             fake_home = Path(tmp) / "home"
             dsh_home = Path(tmp) / "dsh_home"
@@ -779,7 +804,7 @@ class TestHorusTodo(unittest.TestCase):
             "subagent-driven-dev": ["variant: high", "parentID", "INVARIANTS"],
             "horus-foundry": ["--runner", "--variant high", "HORUS_FOUNDRY_VARIANT=high", "antigravity"],
         }
-        import yaml
+        yaml = require_yaml(self)
         for skill, markers in expected_markers.items():
             p = REPO_ROOT / ".opencode" / "skills" / skill / "SKILL.md"
             raw = p.read_text(encoding="utf-8")
@@ -805,7 +830,7 @@ class TestHorusTodo(unittest.TestCase):
             "vibe-test-gate": ["Zero-Waiver Security Floor", "libFuzzer", "verify --rerun"],
             "agent-architecture-reference": ["Horus Subsystem Quick-Lookup Map", "horus-context-mode", "install_harness.py"],
         }
-        import yaml
+        yaml = require_yaml(self)
         for skill, markers in expected_markers.items():
             p = REPO_ROOT / ".opencode" / "skills" / skill / "SKILL.md"
             raw = p.read_text(encoding="utf-8")
@@ -828,7 +853,7 @@ class TestHorusTodo(unittest.TestCase):
             "graphify", "agent-reach", "vibe", "vibe-spec-plan", "vibe-scoped-build",
             "docx", "pdf", "pptx", "xlsx",
         ]
-        import yaml
+        yaml = require_yaml(self)
         for skill in batch3:
             p = REPO_ROOT / ".opencode" / "skills" / skill / "SKILL.md"
             raw = p.read_text(encoding="utf-8")
@@ -884,7 +909,7 @@ class TestHorusTodo(unittest.TestCase):
         """v0.10.1: Verify modern-web-guidance skill, offline references, /modernize command, agent wiring, and <=5200c catalog cap."""
         mwg = REPO_ROOT / ".opencode" / "skills" / "modern-web-guidance"
         raw = (mwg / "SKILL.md").read_text(encoding="utf-8")
-        import yaml
+        yaml = require_yaml(self)
         meta = yaml.safe_load(raw[4:raw.index("\n---\n", 4)])
         self.assertEqual(meta["name"], "modern-web-guidance")
         self.assertLessEqual(len(meta["description"]), 150)
@@ -897,7 +922,7 @@ class TestHorusTodo(unittest.TestCase):
             self.assertIn("modern-web-guidance", (REPO_ROOT / ".opencode" / "agents" / ag).read_text(encoding="utf-8"))
         # Verify total catalog stays <= 5200 chars across all 43 skills
         all_skills = sorted((REPO_ROOT / ".opencode" / "skills").glob("*/SKILL.md"))
-        self.assertEqual(len(all_skills), 48)
+        self.assertEqual(len(all_skills), 49)
         self.assertFalse((REPO_ROOT / ".opencode" / "skills" / "reverse-engineer-anything").exists())
         total_chars = sum(len(yaml.safe_load(s.read_text(encoding="utf-8")[4:s.read_text(encoding="utf-8").index("\n---\n", 4)])["description"]) for s in all_skills)
         self.assertLessEqual(total_chars, 5200, f"Catalog exceeded 5200c: {total_chars}")
@@ -906,7 +931,7 @@ class TestHorusTodo(unittest.TestCase):
         """v0.10.1: Verify unified open-code-review skill, review_pr.py, V1/V2 plugin, /ocr-review command, and <=5200c cap."""
         ocr = REPO_ROOT / ".opencode" / "skills" / "open-code-review"
         raw = (ocr / "SKILL.md").read_text(encoding="utf-8")
-        import yaml
+        yaml = require_yaml(self)
         meta = yaml.safe_load(raw[4:raw.index("\n---\n", 4)])
         self.assertEqual(meta["name"], "open-code-review")
         self.assertLessEqual(len(meta["description"]), 150)
@@ -919,7 +944,7 @@ class TestHorusTodo(unittest.TestCase):
         self.assertTrue((REPO_ROOT / ".opencode" / "commands" / "ocr-review.md").exists())
         self.assertIn("open-code-review", (REPO_ROOT / ".opencode" / "agents" / "reviewer.md").read_text(encoding="utf-8"))
         all_skills = sorted((REPO_ROOT / ".opencode" / "skills").glob("*/SKILL.md"))
-        self.assertEqual(len(all_skills), 48)
+        self.assertEqual(len(all_skills), 49)
         total_chars = sum(len(yaml.safe_load(s.read_text(encoding="utf-8")[4:s.read_text(encoding="utf-8").index("\n---\n", 4)])["description"]) for s in all_skills)
         self.assertLessEqual(total_chars, 5200, f"Catalog exceeded 5200c: {total_chars}")
 
@@ -927,7 +952,7 @@ class TestHorusTodo(unittest.TestCase):
         """v0.10.1: Verify horus-browser skill, references, /browser command, agent wiring, and <=5200c catalog cap."""
         hb = REPO_ROOT / ".opencode" / "skills" / "horus-browser"
         raw = (hb / "SKILL.md").read_text(encoding="utf-8")
-        import yaml
+        yaml = require_yaml(self)
         meta = yaml.safe_load(raw[4:raw.index("\n---\n", 4)])
         self.assertEqual(meta["name"], "horus-browser")
         self.assertLessEqual(len(meta["description"]), 150)
@@ -940,7 +965,7 @@ class TestHorusTodo(unittest.TestCase):
         for ag in ("web-engineer.md", "ui-gui-engineer.md"):
             self.assertIn("horus-browser", (REPO_ROOT / ".opencode" / "agents" / ag).read_text(encoding="utf-8"))
         all_skills = sorted((REPO_ROOT / ".opencode" / "skills").glob("*/SKILL.md"))
-        self.assertEqual(len(all_skills), 48)
+        self.assertEqual(len(all_skills), 49)
         total_chars = sum(len(yaml.safe_load(s.read_text(encoding="utf-8")[4:s.read_text(encoding="utf-8").index("\n---\n", 4)])["description"]) for s in all_skills)
         self.assertLessEqual(total_chars, 5200, f"Catalog exceeded 5200c: {total_chars}")
 
@@ -948,7 +973,7 @@ class TestHorusTodo(unittest.TestCase):
         """v0.10.1: Verify horusrea CLI-only RE skill, target-router reference, /re command, agent wiring, and <=5200c cap."""
         hr = REPO_ROOT / ".opencode" / "skills" / "horusrea"
         raw = (hr / "SKILL.md").read_text(encoding="utf-8")
-        import yaml
+        yaml = require_yaml(self)
         meta = yaml.safe_load(raw[4:raw.index("\n---\n", 4)])
         self.assertEqual(meta["name"], "horusrea")
         self.assertLessEqual(len(meta["description"]), 150)
@@ -961,7 +986,7 @@ class TestHorusTodo(unittest.TestCase):
         for ag in ("re-analyst.md", "c-engineer.md", "horus.md"):
             self.assertIn("horusrea", (REPO_ROOT / ".opencode" / "agents" / ag).read_text(encoding="utf-8"))
         all_skills = sorted((REPO_ROOT / ".opencode" / "skills").glob("*/SKILL.md"))
-        self.assertEqual(len(all_skills), 48)
+        self.assertEqual(len(all_skills), 49)
         total_chars = sum(len(yaml.safe_load(s.read_text(encoding="utf-8")[4:s.read_text(encoding="utf-8").index("\n---\n", 4)])["description"]) for s in all_skills)
         self.assertLessEqual(total_chars, 5200, f"Catalog exceeded 5200c: {total_chars}")
 
@@ -971,17 +996,17 @@ class TestHorusTodo(unittest.TestCase):
         self.assertFalse((REPO_ROOT / ".opencode" / "skills" / "diagnosing-bugs").exists())
         db = REPO_ROOT / ".opencode" / "skills" / "engineering-craft" / "references" / "diagnosing-bugs" / "SKILL.md"
         raw = db.read_text(encoding="utf-8")
-        import yaml
+        yaml = require_yaml(self)
         meta = yaml.safe_load(raw[4:raw.index("\n---\n", 4)])
         self.assertEqual(meta["name"], "diagnosing-bugs")
         self.assertLessEqual(len(meta["description"]), 150)
         self.assertEqual(meta["compatibility"], "opencode, antigravity, dsh")
-        for marker in ("Zero-Overlap", "horus-browser", "ctx_search", "Repro Loop", "Hard 2-Strike", "<plan.py> done", "git grep -n '\[DEBUG-'"):
+        for marker in ("Zero-Overlap", "horus-browser", "ctx_search", "Repro Loop", "Hard 2-Strike", "<plan.py> done", r"git grep -n '\[DEBUG-'"):
             self.assertIn(marker, raw)
         self.assertTrue((REPO_ROOT / ".opencode" / "commands" / "diagnose.md").exists())
         self.assertIn("diagnosing-bugs/SKILL.md", (REPO_ROOT / ".opencode" / "skills" / "systematic-debugging" / "SKILL.md").read_text(encoding="utf-8"))
         all_skills = sorted((REPO_ROOT / ".opencode" / "skills").glob("*/SKILL.md"))
-        self.assertEqual(len(all_skills), 48)
+        self.assertEqual(len(all_skills), 49)
         total_chars = sum(len(yaml.safe_load(s.read_text(encoding="utf-8")[4:s.read_text(encoding="utf-8").index("\n---\n", 4)])["description"]) for s in all_skills)
         self.assertLessEqual(total_chars, 5200, f"Catalog exceeded 5200c: {total_chars}")
 
@@ -989,7 +1014,7 @@ class TestHorusTodo(unittest.TestCase):
         """v0.10.1: Verify anti-ai-slop-writing skill, banned-words.md, check_slop.py linter, /humanize command, and <=5200c cap."""
         sw = REPO_ROOT / ".opencode" / "skills" / "anti-ai-slop-writing"
         raw = (sw / "SKILL.md").read_text(encoding="utf-8")
-        import yaml
+        yaml = require_yaml(self)
         meta = yaml.safe_load(raw[4:raw.index("\n---\n", 4)])
         self.assertEqual(meta["name"], "anti-ai-slop-writing")
         self.assertLessEqual(len(meta["description"]), 150)
@@ -1022,7 +1047,7 @@ class TestHorusTodo(unittest.TestCase):
         self.assertEqual(r_good.returncode, 0, r_good.stdout)
         # Catalog total strictly <= 5200c across all 46 skills
         all_skills = sorted((REPO_ROOT / ".opencode" / "skills").glob("*/SKILL.md"))
-        self.assertEqual(len(all_skills), 48)
+        self.assertEqual(len(all_skills), 49)
         total_chars = sum(len(yaml.safe_load(s.read_text(encoding="utf-8")[4:s.read_text(encoding="utf-8").index("\n---\n", 4)])["description"]) for s in all_skills)
         self.assertLessEqual(total_chars, 5200, f"Catalog exceeded 5200c: {total_chars}")
 
@@ -1043,9 +1068,9 @@ class TestHorusTodo(unittest.TestCase):
             self.assertIn("Always-On Anti-AI-Slop Writing", (proj / "AGENTS.md").read_text(encoding="utf-8"))
             self.assertIn("Always-On Anti-AI-Slop Writing", (proj / ".agents" / "rules" / "horus.md").read_text(encoding="utf-8"))
         # Catalog stays strictly <= 5200c
-        import yaml
+        yaml = require_yaml(self)
         all_skills = sorted((REPO_ROOT / ".opencode" / "skills").glob("*/SKILL.md"))
-        self.assertEqual(len(all_skills), 48)
+        self.assertEqual(len(all_skills), 49)
         total_chars = sum(len(yaml.safe_load(s.read_text(encoding="utf-8")[4:s.read_text(encoding="utf-8").index("\n---\n", 4)])["description"]) for s in all_skills)
         self.assertLessEqual(total_chars, 5200, f"Catalog exceeded 5200c: {total_chars}")
 
@@ -1053,7 +1078,7 @@ class TestHorusTodo(unittest.TestCase):
         """v0.10.1: Verify figma-mcp progressive-disclosure hub (20 deduplicated playbooks), /figma command, agent wiring, opencode.jsonc opt-in MCP, and <=5200c cap."""
         fm_dir = REPO_ROOT / ".opencode" / "skills" / "figma-mcp"
         raw = (fm_dir / "SKILL.md").read_text(encoding="utf-8")
-        import yaml
+        yaml = require_yaml(self)
         meta = yaml.safe_load(raw[4:raw.index("\n---\n", 4)])
         self.assertEqual(meta["name"], "figma-mcp")
         self.assertLessEqual(len(meta["description"]), 150)
@@ -1069,7 +1094,7 @@ class TestHorusTodo(unittest.TestCase):
             self.assertIn("figma-mcp", (REPO_ROOT / ".opencode" / "agents" / ag).read_text(encoding="utf-8"))
         self.assertIn("https://mcp.figma.com/mcp", (REPO_ROOT / "opencode.jsonc").read_text(encoding="utf-8"))
         all_skills = sorted((REPO_ROOT / ".opencode" / "skills").glob("*/SKILL.md"))
-        self.assertEqual(len(all_skills), 48)
+        self.assertEqual(len(all_skills), 49)
         total_chars = sum(len(yaml.safe_load(s.read_text(encoding="utf-8")[4:s.read_text(encoding="utf-8").index("\n---\n", 4)])["description"]) for s in all_skills)
         self.assertLessEqual(total_chars, 5200, f"Catalog exceeded 5200c: {total_chars}")
 
@@ -1077,7 +1102,7 @@ class TestHorusTodo(unittest.TestCase):
         """v0.10.1: Verify diagram-design lean integration (71 refs, 9 scripts, 5 base templates, zero gallery bloat), /diagram command, agent wiring, and <=5200c cap."""
         dd = REPO_ROOT / ".opencode" / "skills" / "diagram-design"
         raw = (dd / "SKILL.md").read_text(encoding="utf-8")
-        import yaml
+        yaml = require_yaml(self)
         meta = yaml.safe_load(raw[4:raw.index("\n---\n", 4)])
         self.assertEqual(meta["name"], "diagram-design")
         self.assertLessEqual(len(meta["description"]), 150)
@@ -1095,7 +1120,7 @@ class TestHorusTodo(unittest.TestCase):
         r = subprocess.run([sys.executable, str(dd / "scripts" / "self_check.py"), "--help"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
         all_skills = sorted((REPO_ROOT / ".opencode" / "skills").glob("*/SKILL.md"))
-        self.assertEqual(len(all_skills), 48)
+        self.assertEqual(len(all_skills), 49)
         total_chars = sum(len(yaml.safe_load(s.read_text(encoding="utf-8")[4:s.read_text(encoding="utf-8").index("\n---\n", 4)])["description"]) for s in all_skills)
         self.assertLessEqual(total_chars, 5200, f"Catalog exceeded 5200c: {total_chars}")
 
@@ -1106,7 +1131,7 @@ class TestHorusTodo(unittest.TestCase):
         self.assertFalse((REPO_ROOT / ".opencode" / "skills" / "investigate").exists())
         hr = REPO_ROOT / ".opencode" / "skills" / "horusrea"
         raw = (hr / "SKILL.md").read_text(encoding="utf-8")
-        import yaml
+        yaml = require_yaml(self)
         meta = yaml.safe_load(raw[4:raw.index("\n---\n", 4)])
         self.assertEqual(meta["name"], "horusrea")
         self.assertLessEqual(len(meta["description"]), 150)
@@ -1122,13 +1147,14 @@ class TestHorusTodo(unittest.TestCase):
         self.assertNotIn("analysis.md", guides)
         self.assertIn('"decomp": {', (REPO_ROOT / "opencode.jsonc").read_text(encoding="utf-8"))
         all_skills = sorted((REPO_ROOT / ".opencode" / "skills").glob("*/SKILL.md"))
-        self.assertEqual(len(all_skills), 48)
+        self.assertEqual(len(all_skills), 49)
         total_chars = sum(len(yaml.safe_load(s.read_text(encoding="utf-8")[4:s.read_text(encoding="utf-8").index("\n---\n", 4)])["description"]) for s in all_skills)
         self.assertLessEqual(total_chars, 5200, f"Catalog exceeded 5200c: {total_chars}")
 
     def test_v099_zero_agent_skill_permission_conflicts(self):
         """v0.10.1: Verify every skill mentioned in any subagent body or command is explicitly permitted by that agent's frontmatter, with valid shell rule ordering."""
-        import re, yaml
+        import re
+        yaml = require_yaml(self)
         top_skills = {s.parent.name for s in (REPO_ROOT / ".opencode" / "skills").glob("*/SKILL.md")}
         for af in sorted((REPO_ROOT / ".opencode" / "agents").glob("*.md")):
             raw = af.read_text(encoding="utf-8")
@@ -1158,7 +1184,7 @@ class TestHorusTodo(unittest.TestCase):
         self.assertFalse((REPO_ROOT / ".opencode" / "skills" / "anti-slop-code").exists())
         sw = REPO_ROOT / ".opencode" / "skills" / "anti-ai-slop-writing"
         raw = (sw / "SKILL.md").read_text(encoding="utf-8")
-        import yaml
+        yaml = require_yaml(self)
         meta = yaml.safe_load(raw[4:raw.index("\n---\n", 4)])
         self.assertEqual(meta["name"], "anti-ai-slop-writing")
         self.assertNotIn("model", meta)
@@ -1189,7 +1215,7 @@ class TestHorusTodo(unittest.TestCase):
         )
         self.assertEqual(r_good.returncode, 0, r_good.stdout)
         all_skills = sorted((REPO_ROOT / ".opencode" / "skills").glob("*/SKILL.md"))
-        self.assertEqual(len(all_skills), 48)
+        self.assertEqual(len(all_skills), 49)
         total_chars = sum(len(yaml.safe_load(s.read_text(encoding="utf-8")[4:s.read_text(encoding="utf-8").index("\n---\n", 4)])["description"]) for s in all_skills)
         self.assertLessEqual(total_chars, 5200, f"Catalog exceeded 5200c: {total_chars}")
 

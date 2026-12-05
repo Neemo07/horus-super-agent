@@ -26,6 +26,8 @@ export function runProcess({
       cwd: cwd || process.cwd(),
       env: { ...process.env, ...env },
       windowsHide: true,
+      // Own process group on POSIX, so a timeout also stops grandchildren.
+      detached: process.platform !== "win32",
       stdio: ["pipe", "pipe", "pipe"]
     });
 
@@ -35,10 +37,10 @@ export function runProcess({
         if (process.platform === "win32") {
           spawn("taskkill", ["/F", "/T", "/PID", String(child.pid)], { windowsHide: true });
         } else {
-          child.kill("SIGKILL");
+          process.kill(-child.pid, "SIGKILL");
         }
       } catch {
-        // kill failed
+        child.kill("SIGKILL");
       }
     }, timeoutMs);
 
@@ -105,8 +107,17 @@ export function runProcess({
       });
     });
 
+    // "close" means all output has arrived. "exit" alone can fire with data still buffered,
+    // so only fall back to it if a leftover background process keeps the pipes open.
     child.on("close", (code, sig) => onFinish(code, sig));
-    child.on("exit", (code, sig) => onFinish(code, sig));
+    child.on("exit", (code, sig) => {
+      setTimeout(() => {
+        if (finished) return;
+        child.stdout.destroy();
+        child.stderr.destroy();
+        onFinish(code, sig);
+      }, 1000);
+    });
   });
 }
 

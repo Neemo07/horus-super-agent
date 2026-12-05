@@ -4,16 +4,16 @@
 
 # Horus Super Agent
 
-**A frontier multi-harness DAG-wave orchestrator and 48-skill engineering suite for [OpenCode](https://opencode.ai), Google Antigravity, and DeepSeek Harness Desktop App (`dsh`).**
+**A frontier multi-harness DAG-wave orchestrator and 49-skill engineering suite for [OpenCode](https://opencode.ai), Google Antigravity, and DeepSeek Harness Desktop App (`dsh`).**
 
 Specs before code · File-locked parallel subagents · Mechanical proof-gated task closure · 4-layer zero-overlap memory · Zero catalog bloat.
 
 [![CI](https://github.com/Neemo07/horus-super-agent/actions/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-0.10.1-00d4aa?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.11.2-00d4aa?style=flat-square)](CHANGELOG.md)
 [![Harnesses](https://img.shields.io/badge/Harnesses-OpenCode%20%7C%20Antigravity%20%7C%20DSH-6e56cf?style=flat-square)](#standalone-global-install-recommended--works-for-every-app)
-[![Skills](https://img.shields.io/badge/skills-48%20zero--bloat-3b82f6?style=flat-square)](SKILLS.md)
+[![Skills](https://img.shields.io/badge/skills-49%20zero--bloat-3b82f6?style=flat-square)](SKILLS.md)
 [![Agents](https://img.shields.io/badge/agents-1%20orchestrator%20%2B%206%20specialists-8b5cf6?style=flat-square)](#the-7-agents)
-[![Commands](https://img.shields.io/badge/commands-25%20workflows-06b6d4?style=flat-square)](#slash-commands--workflows)
+[![Commands](https://img.shields.io/badge/commands-26%20workflows-06b6d4?style=flat-square)](#slash-commands--workflows)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey?style=flat-square)](#installation)
 [![License](https://img.shields.io/badge/license-MIT-22c55e?style=flat-square)](LICENSE)
 
@@ -26,7 +26,7 @@ Specs before code · File-locked parallel subagents · Mechanical proof-gated ta
   <a href="#4-layer-memory-context--knowledge-graph">4-Layer Memory</a> ·
   <a href="#the-7-agents">Agents</a> ·
   <a href="#slash-commands--workflows">Commands</a> ·
-  <a href="#the-48-skills">Skills</a> ·
+  <a href="#the-49-skills">Skills</a> ·
   <a href="#tooling--scripts">Tooling</a> ·
   <a href="#configuration--verification">Config & Verify</a>
 </p>
@@ -43,9 +43,10 @@ Horus makes those failure modes structurally hard — across **OpenCode (V1/V2)*
 | :--- | :--- |
 | **Code before specs** | Adaptive kickoff gate + `vibe-grill` / `brainstorming` locks `PRD.md` and vertical slices before editing |
 | **Hand-ticked "done"** | `plan.py done <id> --run "<cmd>"` requires exit code `0` and writes SHA-256 / log proofs to `evidence/`; hand-edited `[x]` fails `plan.py verify` as `UNPROVEN` |
+| **Checks that prove nothing** | No-op commands are refused, a backticked `accept:` pins the command, and `[T3]` tasks need a hypothesis plus two different passing checks (`autonomous-critical-thinking`) |
 | **Context window drift & bloat** | 4-layer stack: `graphify` AST queries + `horus-context-mode` SQLite FTS5 sandbox + `horus-memory` wiki + `HANDOFF.md` |
 | **Parallel edit collisions** | Every wave task declares `OWNED_FILES`; only strictly disjoint file sets execute concurrently |
-| **Skill catalog bloat & overlap** | Hard mechanical cap enforced by `validate_horus.py`: every skill description ≤ 150 chars (`5,012` chars total across 48 skills), **0** duplicate sub-playbooks |
+| **Skill catalog bloat & overlap** | Hard mechanical cap enforced by `validate_horus.py`: every skill description ≤ 150 chars (`5,139` chars total across 49 skills), **0** duplicate sub-playbooks |
 | **Sycophantic self-review** | Read-only `reviewer` runs deterministic linters/typecheckers/tests (`mypy`, `ruff`, `bandit`, `semgrep`, `pytest`, `tsc`, `playwright`) and returns `PASS`/`FAIL` with `file:line` evidence |
 | **Bureaucratic friction on simple tasks** | Smart autonomy executes clear, scoped existing-repo tasks directly and reserves interactive polls for greenfield kickoffs, architectural forks, and destructive actions |
 
@@ -153,7 +154,7 @@ Horus maintains a **single canonical source of truth** in `.opencode/` and adapt
 | **Google Antigravity** | `~/.gemini/config/{skills,workflows,rules,agents,context-mode,scripts}` | `.agents/{skills,workflows,rules,agents,context-mode}` | Marked `<!-- HORUS:BEGIN -->` block in `~/.gemini/GEMINI.md` (or project `GEMINI.md`) + non-destructive merge into **both** `~/.gemini/config/mcp_config.json` & `~/.gemini/antigravity/mcp_config.json` |
 | **DeepSeek Harness (`dsh`)** | `$DSH_HOME/skills/` + `$DSH_HOME/horus/{agents,commands,context-mode,scripts}` | `skills/` + `.dsh/{agents,commands,context-mode}` | Marked block in `$DSH_HOME/AGENTS.md` (or project `AGENTS.md`) + validated `@deepseek-ai/dsh-mcp-client` Cordis YAML patch (`cordis.patch.yml`, auto-wired into existing profiles with `-ApplyDshProfiles`) |
 
-> **Upgrading safely:** Pass `-ForceConfig` / `--force-config` only when you want to overwrite existing `AGENTS.md` or `opencode.jsonc` (saves a `.bak` backup first). If you use `ai-memory`, upgrade OpenCode globally **without** `-ForceConfig` so your global `opencode.json` MCP entries stay intact.
+> **Upgrading safely:** Installs overlay your existing folders and never delete files. A file that differs from the incoming one is first copied to `horus-backup/<timestamp>/` next to the install. A kept `AGENTS.md` from an older release lacks the always-on rules, so copy the new one over it. Symlinked files and folders are never written through: the installer warns and skips them, and validation reports what is missing. Pass `-ForceConfig` / `--force-config` only when you want to overwrite existing `AGENTS.md` or `opencode.jsonc` (saves a `.bak` backup first). If you use `ai-memory`, upgrade OpenCode globally **without** `-ForceConfig` so your global `opencode.json` MCP entries stay intact.
 
 ### Optional Companion Tools
 
@@ -225,6 +226,7 @@ Available as `/command` in OpenCode, `.agents/workflows/` in Antigravity, and `.
 | `/horus-status` | Compact progress report: `plan.py verify` audit, active wave, git status |
 | `/horus-resume` | Cold-start or post-compaction recovery from `HANDOFF.md`, `task_plan.md`, and `.horus/STATE.md` |
 | `/horus-review` | Adversarial read-only review + deterministic verifiers + anti-test-theater audit |
+| `/rigor` | Run or audit work with risk tiers, checks that can fail, and a proved / not-proved report |
 | `/vibe` | Enter the 7-stage Vibe Engineering Playbook (EN & AR templates + handbooks) |
 | `/graphify` | Official Graphify v0.9.115 AST knowledge graph build, query, path, explain, update & wiki |
 | `/browser` | Drive `horus-browser` Rust CLI (CDP/BiDi, `@eN` snapshots, `axe` a11y, dogfood QA, WebMCP, Electron) |
@@ -249,18 +251,19 @@ Available as `/command` in OpenCode, `.agents/workflows/` in Antigravity, and `.
 
 ---
 
-## The 48 Skills
+## The 49 Skills
 
-All 48 top-level skills enforce a strict **≤ 150-character description budget** (`5,012` chars total, `0` overlapping sub-playbooks). Heavy suites use **progressive disclosure** so only the exact reference handbook needed is ever loaded into context. Full upstream provenance lives in [SKILLS.md](SKILLS.md).
+All 49 top-level skills enforce a strict **≤ 150-character description budget** (`5,139` chars total, `0` overlapping sub-playbooks). Heavy suites use **progressive disclosure** so only the exact reference handbook needed is ever loaded into context. Full upstream provenance lives in [SKILLS.md](SKILLS.md).
 
 <details>
-<summary><b>Orchestration, Memory, Reach, Security & Systems (17 skills)</b></summary>
+<summary><b>Orchestration, Memory, Reach, Security & Systems (18 skills)</b></summary>
 
 | Skill | Use It For |
 | :--- | :--- |
 | `subagent-driven-dev` | DAG wave scheduling, `OWNED_FILES` write locks, Dispatch/Result envelopes, 3-retry circuit breaker |
 | `planning-with-evidence` | Mechanical `plan.py` progress tracking, SHA-256/command proofs, `HANDOFF.md` |
 | `anti-hallucination-harness` | Evidence-backed claims, signal-only output, honest blockers |
+| `autonomous-critical-thinking` | **ALWAYS ON**: risk tiers, checks that can fail, proved / not-proved report; full playbook for high-stakes or unattended work |
 | `graphify` | Official Graphify v0.9.115 OpenCode skill + 8 references (AST graph, query/path/explain, wiki, MCP) |
 | `horus-context-mode` | SQLite FTS5 (BM25 + Trigram RRF) & sandboxed `ctx_execute` MCP server + local dashboard |
 | `horus-memory` | Cross-session/cross-project Markdown wiki memory (`ai-memory` 5 handbooks + OpenCode/Antigravity/DSH hooks) |
@@ -339,8 +342,9 @@ Templates (`PRD`, `IMPLEMENTATION_PLAN`, `AGENTS` EN/AR) and bilingual handbooks
 ### Evidence Gates (`plan.py`)
 ```bash
 python .opencode/skills/planning-with-evidence/scripts/plan.py init
-python .opencode/skills/planning-with-evidence/scripts/plan.py start T1.1
-python .opencode/skills/planning-with-evidence/scripts/plan.py done  T1.1 --run "pytest -q"
+python .opencode/skills/planning-with-evidence/scripts/plan.py start T1.1 --hypothesis "race between check and insert"
+python .opencode/skills/planning-with-evidence/scripts/plan.py done  T1.1 --run "pytest -q" --proved "..." --not-proved "..."
+python .opencode/skills/planning-with-evidence/scripts/plan.py decide "keep SQLite" --why "single writer"
 python .opencode/skills/planning-with-evidence/scripts/plan.py verify --rerun
 python .opencode/skills/planning-with-evidence/scripts/plan.py handoff --note "next: wire auth middleware"
 ```
@@ -351,6 +355,7 @@ Zero-dependency Linear GraphQL orchestrator with isolated `git worktree` per tic
 python scripts/horus_foundry.py status
 python scripts/horus_foundry.py run --workers 3 --runner opencode --once --dry-run
 ```
+Merge modes: `pr` opens a pull request; `merge` and `auto` merge locally with `git merge --no-ff` and never push.
 
 ### Git-Tracked Todo & Live Sidebar (`horus_todo.py`)
 ```bash
@@ -380,10 +385,10 @@ horus-super-agent/
 │  └─ horus-hero.jpg               # README hero banner
 ├─ .opencode/                      # Single canonical source of truth
 │  ├─ agents/                      # horus + 6 specialist subagents
-│  ├─ commands/                    # 25 slash commands / workflows
+│  ├─ commands/                    # 26 slash commands / workflows
 │  ├─ dashboard/                   # Multi-project local portfolio console (Node 22+, zero deps)
 │  ├─ context-mode/                # Horus Context Mode SQLite FTS5 MCP server + dashboard
-│  └─ skills/                      # 48 zero-bloat skills (progressive-disclosure hubs)
+│  └─ skills/                      # 49 zero-bloat skills (progressive-disclosure hubs)
 ├─ scripts/
 │  ├─ validate_horus.py            # Tri-harness auto-detecting integrity validator
 │  ├─ install_harness.py           # Antigravity & DeepSeek Harness adapter + global path resolver
@@ -392,7 +397,8 @@ horus-super-agent/
 │  ├─ sync_upstream.py             # Upstream skill sync with customized-skill protection
 │  └─ migrate-opencode-db.py       # Safe OpenCode SQLite schema migration helper
 └─ tests/
-   └─ test_horus.py                # 55-test verification suite (project, global, tri-harness, standalone)
+   ├─ test_horus.py                # Integrity & multi-harness install tests
+   └─ test_gates.py                # Behaviour tests: evidence gates, installer safety, servers, context store
 ```
 
 ### Verify & Test
@@ -403,7 +409,7 @@ python -m pip install pyyaml
 # Auto-detect and validate installed harness(es) (OpenCode, Antigravity, DSH, or all)
 python scripts/validate_horus.py
 
-# Run full 55-test integrity & multi-harness suite (zero __pycache__)
+# Run the full suite (zero __pycache__)
 PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests -v
 
 # Lint first-party scripts
@@ -412,7 +418,7 @@ python -m ruff check scripts tests
 
 ### OpenCode V2 vs V1
 - **V2 (default):** `opencode.jsonc` and `.opencode/agents/*.md` use the `permissions` array.
-- **V1:** Copy `opencode.v1.json` over `opencode.json` (`"question": "allow"` is preconfigured). Skills and commands are identical in both.
+- **V1:** Install with `--opencode-v1` (PowerShell: `-OpencodeV1`). It installs `opencode.v1.json` as `opencode.json` and converts agent frontmatter to the `permission:` map. Skills and commands are identical in both.
 
 ---
 

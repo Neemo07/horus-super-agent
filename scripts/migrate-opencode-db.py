@@ -137,6 +137,87 @@ def create_fresh(db_path: str) -> None:
         shutil.rmtree(neutral, ignore_errors=True)
 
 
+def insert_sql(table: str, cols: list[str]) -> str:
+    return f"INSERT OR REPLACE INTO {table} ({','.join(cols)}) VALUES ({','.join('?' * len(cols))})"
+
+
+def restore_projects(o: sqlite3.Connection, n: sqlite3.Connection) -> int:
+    cols = common_columns(o, "project", n, "project", PROJ_COLS)
+    if not cols:
+        return 0
+    rows = o.execute(f"SELECT {','.join(cols)} FROM project").fetchall()
+    n.executemany(insert_sql("project", cols), rows)
+    return len(rows)
+
+
+def restore_sessions(o: sqlite3.Connection, n: sqlite3.Connection) -> int:
+    cols = common_columns(o, "session_v2", n, "session", SESS_COLS)
+    if not cols:
+        return 0
+    title_idx = cols.index("title") if "title" in cols else -1
+    rows = [list(r) for r in o.execute(f"SELECT {','.join(cols)} FROM session_v2").fetchall()]
+    for row in rows:
+        if title_idx >= 0 and row[title_idx] is None:  # title is NOT NULL in the new schema
+            row[title_idx] = ""
+    n.executemany(insert_sql("session", cols), rows)
+    return len(rows)
+
+
+def message_data(mtype: str, d: dict, created, updated) -> dict[str, object]:
+    """The new-schema `message.data` blob for one old message."""
+    role = mtype if mtype in ("user", "assistant", "system") else "user"
+    mdata: dict[str, object] = {"role": role, "time": {"created": created, "completed": updated}}
+    if role == "assistant":
+        for k in ("agent", "model", "cost", "tokens", "finish", "rawFinish"):
+            if k in d:
+                mdata[k] = d[k]
+    elif "metadata" in d:
+        mdata["metadata"] = d["metadata"]
+    return mdata
+
+
+def message_parts(d: dict) -> list:
+    """The old content list, or a single text part built from the flat fields."""
+    content = d.get("content")
+    if isinstance(content, list) and content:
+        return content
+    pdata: dict[str, object] = {"type": "text", "text": d.get("text") or ""}
+    if "description" in d:
+        pdata["description"] = d["description"]
+    return [pdata]
+
+
+def restore_messages(o: sqlite3.Connection, n: sqlite3.Connection, stats: dict[str, int]) -> None:
+    valid = {r[0] for r in n.execute("SELECT id FROM session")}
+    mrows = o.execute(
+        "SELECT id,session_id,type,seq,time_created,time_updated,data "
+        "FROM session_message ORDER BY session_id,seq").fetchall()
+    for mid, sid, mtype, _seq, tc, tu, data in mrows:
+        if sid not in valid:
+            stats["skipped"] += 1
+            continue
+        try:
+            d = json.loads(data)
+        except (TypeError, ValueError):
+            stats["skipped"] += 1
+            continue
+        n.execute(
+            "INSERT OR REPLACE INTO message "
+            "(id,session_id,time_created,time_updated,data) VALUES (?,?,?,?,?)",
+            (mid, sid, tc, tu, json.dumps(message_data(mtype, d, tc, tu))))
+        stats["message"] += 1
+
+        for i, c in enumerate(message_parts(d)):
+            if not isinstance(c, dict):
+                continue
+            n.execute(
+                "INSERT OR REPLACE INTO part "
+                "(id,message_id,session_id,time_created,time_updated,data) "
+                "VALUES (?,?,?,?,?,?)",
+                (f"{mid}_p{i}", mid, sid, tc, tu, json.dumps(c)))
+            stats["part"] += 1
+
+
 def restore(old_db: str, new_db: str) -> dict[str, int]:
     """Copy content old-schema -> new-schema using dynamic column intersection."""
     o = sqlite3.connect(f"file:{old_db}?mode=ro", uri=True)
@@ -144,74 +225,9 @@ def restore(old_db: str, new_db: str) -> dict[str, int]:
     n.execute("PRAGMA foreign_keys=OFF")
     stats = {"project": 0, "session": 0, "message": 0, "part": 0, "skipped": 0}
     try:
-        proj_cols = common_columns(o, "project", n, "project", PROJ_COLS)
-        if proj_cols:
-            rows = o.execute(f"SELECT {','.join(proj_cols)} FROM project").fetchall()
-            n.executemany(
-                f"INSERT OR REPLACE INTO project ({','.join(proj_cols)}) "
-                f"VALUES ({','.join('?' * len(proj_cols))})", rows)
-            stats["project"] = len(rows)
-
-        sess_cols = common_columns(o, "session_v2", n, "session", SESS_COLS)
-        title_idx = sess_cols.index("title") if "title" in sess_cols else -1
-        if sess_cols:
-            rows = o.execute(f"SELECT {','.join(sess_cols)} FROM session_v2").fetchall()
-            fixed = []
-            for r in rows:
-                r = list(r)
-                if title_idx >= 0 and r[title_idx] is None:  # title is NOT NULL in the new schema
-                    r[title_idx] = ""
-                fixed.append(r)
-            n.executemany(
-                f"INSERT OR REPLACE INTO session ({','.join(sess_cols)}) "
-                f"VALUES ({','.join('?' * len(sess_cols))})", fixed)
-            stats["session"] = len(fixed)
-
-        valid = {r[0] for r in n.execute("SELECT id FROM session")}
-        mrows = o.execute(
-            "SELECT id,session_id,type,seq,time_created,time_updated,data "
-            "FROM session_message ORDER BY session_id,seq").fetchall()
-        for mid, sid, mtype, _seq, tc, tu, data in mrows:
-            if sid not in valid:
-                stats["skipped"] += 1
-                continue
-            try:
-                d = json.loads(data)
-            except (TypeError, ValueError):
-                stats["skipped"] += 1
-                continue
-            role = mtype if mtype in ("user", "assistant", "system") else "user"
-            mdata: dict[str, object] = {"role": role,
-                                        "time": {"created": tc, "completed": tu}}
-            if role == "assistant":
-                for k in ("agent", "model", "cost", "tokens", "finish", "rawFinish"):
-                    if k in d:
-                        mdata[k] = d[k]
-            elif "metadata" in d:
-                mdata["metadata"] = d["metadata"]
-            n.execute(
-                "INSERT OR REPLACE INTO message "
-                "(id,session_id,time_created,time_updated,data) VALUES (?,?,?,?,?)",
-                (mid, sid, tc, tu, json.dumps(mdata)))
-            stats["message"] += 1
-
-            content = d.get("content")
-            parts = content if isinstance(content, list) and content else None
-            if parts is None:
-                pdata: dict[str, object] = {"type": "text",
-                                            "text": d.get("text") or ""}
-                if "description" in d:
-                    pdata["description"] = d["description"]
-                parts = [pdata]
-            for i, c in enumerate(parts):
-                if not isinstance(c, dict):
-                    continue
-                n.execute(
-                    "INSERT OR REPLACE INTO part "
-                    "(id,message_id,session_id,time_created,time_updated,data) "
-                    "VALUES (?,?,?,?,?,?)",
-                    (f"{mid}_p{i}", mid, sid, tc, tu, json.dumps(c)))
-                stats["part"] += 1
+        stats["project"] = restore_projects(o, n)
+        stats["session"] = restore_sessions(o, n)
+        restore_messages(o, n, stats)
         n.commit()
         fk = n.execute("PRAGMA foreign_key_check").fetchall()
         stats["fk_violations"] = len(fk)

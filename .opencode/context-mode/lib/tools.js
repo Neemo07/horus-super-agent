@@ -2,20 +2,25 @@ import fs from "node:fs";
 import path from "node:path";
 import http from "node:http";
 import https from "node:https";
-import { executeCode, runProcess, OUTPUT_CAP } from "./executor.js";
-import { SNIPPET_MAX_BYTES, resolveFilePath } from "./store.js";
+import { executeCode } from "./executor.js";
 
 const EXEC_PREVIEW_BYTES = 4096;
 
 /** Fetch URL text content */
-function fetchUrlText(urlStr, timeoutMs = 15000) {
+const MAX_REDIRECTS = 5;
+
+function fetchUrlText(urlStr, timeoutMs = 15000, redirects = 0) {
   return new Promise((resolve, reject) => {
     try {
       const parsed = new URL(urlStr);
       const client = parsed.protocol === "https:" ? https : http;
       const req = client.get(parsed, { timeout: timeoutMs }, (res) => {
         if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
-          return fetchUrlText(res.headers.location, timeoutMs).then(resolve, reject);
+          res.resume();
+          if (redirects >= MAX_REDIRECTS) return reject(new Error("Too many redirects"));
+          // Location may be relative to the URL that sent it.
+          const next = new URL(res.headers.location, parsed).href;
+          return fetchUrlText(next, timeoutMs, redirects + 1).then(resolve, reject);
         }
         if (res.statusCode && res.statusCode >= 400) {
           return reject(new Error(`HTTP ${res.statusCode} ${res.statusMessage}`));
@@ -145,11 +150,13 @@ export function createTools({ store, getCwd = () => process.cwd(), getSessionId 
       const cmdList = Array.isArray(commands) ? commands : [commands];
       const outputs = [];
       let totalRawBytes = 0;
+      const exitCodes = [];
 
       for (const cmd of cmdList) {
         if (!cmd) continue;
         const res = await executeCode({ language: "shell", code: cmd, cwd });
         const text = `=== Command: ${cmd} (exit: ${res.exitCode}) ===\n${res.stdout || ""}${res.stderr ? "\n[stderr]\n" + res.stderr : ""}\n`;
+        exitCodes.push(res.exitCode);
         totalRawBytes += Buffer.byteLength(text, "utf8");
         outputs.push(text);
       }
@@ -172,6 +179,7 @@ export function createTools({ store, getCwd = () => process.cwd(), getSessionId 
           queries,
           path: indexed.path,
           sessionId,
+          worktree: cwd,
           limit: 10
         });
         returnedContent = searchRes.hits.map((h) => `[ord ${h.ord}] ${h.snippet}`).join("\n\n---\n\n");
@@ -198,6 +206,7 @@ export function createTools({ store, getCwd = () => process.cwd(), getSessionId 
 
       return {
         commandsRun: cmdList.length,
+        exitCodes, // visible even when no query matches the output
         path: indexed.path,
         rawBytes: totalRawBytes,
         returnedBytes,
@@ -239,6 +248,13 @@ export function createTools({ store, getCwd = () => process.cwd(), getSessionId 
         reverse: Boolean(reverse)
       });
 
+      // "No matches" in a file that is not there reads as proof of absence, so say so.
+      if (effectivePath && res.hits.length === 0 && !/^https?:\/\//i.test(effectivePath)
+          && !fs.existsSync(path.resolve(cwd, effectivePath))
+          && store.getSourceChunks(effectivePath, cwd).length === 0) {
+        res.warning = `Nothing was searched: "${effectivePath}" does not exist and is not an indexed source.`;
+      }
+
       const returnedBytes = Buffer.byteLength(JSON.stringify(res), "utf8");
       store.recordEvent({
         sessionId,
@@ -261,7 +277,8 @@ export function createTools({ store, getCwd = () => process.cwd(), getSessionId 
         totalMatches: res.totalMatches,
         returned: res.returned,
         offset: res.offset,
-        hits: res.hits
+        hits: res.hits,
+        ...(res.warning && { warning: res.warning })
       };
     },
 
@@ -368,6 +385,9 @@ export function createTools({ store, getCwd = () => process.cwd(), getSessionId 
 
     // 8. ctx_purge
     async ctx_purge({ scope = "session" } = {}) {
+      if (!["session", "worktree", "all"].includes(scope)) {
+        throw new Error(`Unknown purge scope "${scope}"; nothing was deleted. Use session, worktree or all.`);
+      }
       const sessionId = getSessionId();
       const cwd = getCwd();
       return store.purge({ scope, sessionId, worktree: cwd });

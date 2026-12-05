@@ -47,3 +47,5 @@ When asked to analyze `.todo.md` (or via `/horus-todo analyze`):
 - Rewrites **only** Markdown checklist lines (`- [ ]` / `- [x]`); headings, comments, and prose notes in `.todo.md` are preserved verbatim.
 - Refuses to overwrite an unrelated `.todo.md` that lacks checklist lines and a todo marker.
 - Stages `.todo.md` (`git add -- .todo.md`) inside Git work trees without ever auto-committing.
+- The live sidebar accepts only local `Host`/`Origin` requests with a JSON body, and returns `409` instead of overwriting a file that changed since the page loaded (reload, then retry).
+- `promote` skips items already in `task_plan.md` and strips `| accept:` from item text, so a todo line cannot define its own proof command.

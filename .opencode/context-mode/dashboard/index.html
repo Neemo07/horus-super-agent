@@ -391,6 +391,18 @@
     let cachedStats = null;
     let isProtectionPaused = false;
 
+    // Indexed files and tool output end up on this page, so everything dynamic is escaped.
+    function esc(value) {
+      return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    // For values placed inside a quoted JS string in an onclick attribute.
+    function jsArg(value) {
+      return encodeURIComponent(String(value ?? '')).replace(/'/g, '%27');
+    }
+    function postJson(url, payload) {
+      return apiFetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    }
+
     function updateActiveBadge(isPaused) {
       isProtectionPaused = Boolean(isPaused);
       const btn = document.getElementById('toggle-active-btn');
@@ -418,9 +430,7 @@
 
         const params = new URLSearchParams(window.location.search);
         const convId = window.sidecar?.conversationId || params.get('conversationId') || '';
-        const url = `/api/toggle-active?scope=${encodeURIComponent(currentScope)}&conversationId=${encodeURIComponent(convId)}&paused=${nextPaused}`;
-
-        const res = await apiFetch(url, { method: 'POST', body: JSON.stringify({ paused: nextPaused }) });
+        const res = await postJson('/api/toggle-active', { scope: currentScope, conversationId: convId, paused: nextPaused });
         if (res.ok) {
           const data = await res.json();
           if (data && data.isPaused !== undefined) {
@@ -592,8 +602,7 @@
           }
         }
 
-        const queryUrl = `/api/cutoff?cutoff=${encodeURIComponent(cutoffBytes)}&scope=${encodeURIComponent(currentScope)}&conversationId=${encodeURIComponent(convId)}`;
-        const res = await apiFetch(queryUrl, { method: 'GET' });
+        const res = await postJson('/api/cutoff', { cutoff: cutoffBytes, scope: currentScope, conversationId: convId });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const respData = await res.json().catch(() => null);
         if (respData && cachedStats) {
@@ -673,8 +682,7 @@
           }
         }
 
-        const queryUrl = `/api/auto-index-limit?limit=${encodeURIComponent(limitBytes)}&scope=${encodeURIComponent(currentScope)}&conversationId=${encodeURIComponent(convId)}`;
-        const res = await apiFetch(queryUrl, { method: 'GET' });
+        const res = await postJson('/api/auto-index-limit', { limit: limitBytes, scope: currentScope, conversationId: convId });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const respData = await res.json().catch(() => null);
         if (respData && cachedStats) {
@@ -741,20 +749,20 @@
 
           if (isActive) {
             return `
-              <button onclick="toggleCategory('${cat.id}')" 
+              <button onclick="toggleCategory('${jsArg(cat.id)}')" 
                       class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 hover:bg-emerald-500/20 text-[#00e599] border border-emerald-500/30 flex items-center gap-1.5 transition cursor-pointer select-none"
-                      title="${tooltip}">
+                      title="${esc(tooltip)}">
                 <span class="w-1.5 h-1.5 rounded-full bg-[#00e599]"></span>
-                <span>${cat.name}</span>
+                <span>${esc(cat.name)}</span>
               </button>
             `;
           } else {
             return `
-              <button onclick="toggleCategory('${cat.id}')" 
+              <button onclick="toggleCategory('${jsArg(cat.id)}')" 
                       class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-white/[0.04] hover:bg-white/[0.08] text-slate-400 hover:text-slate-200 border border-white/10 flex items-center gap-1.5 transition cursor-pointer select-none"
-                      title="${tooltip}">
+                      title="${esc(tooltip)}">
                 <span class="w-1.5 h-1.5 rounded-full bg-slate-600"></span>
-                <span>${cat.name}</span>
+                <span>${esc(cat.name)}</span>
               </button>
             `;
           }
@@ -783,8 +791,8 @@
         if (customList && customList.length > 0) {
           tagsContainer.innerHTML = customList.map(ext => `
             <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 font-mono text-[11px]">
-              <span>${ext}</span>
-              <button onclick="removeExemption('${ext}')" class="hover:text-rose-400 text-slate-400 font-bold ml-1 transition cursor-pointer" title="Remove custom exemption">×</button>
+              <span>${esc(ext)}</span>
+              <button onclick="removeExemption(decodeURIComponent('${jsArg(ext)}'))" class="hover:text-rose-400 text-slate-400 font-bold ml-1 transition cursor-pointer" title="Remove custom exemption">×</button>
             </span>
           `).join('');
         } else {
@@ -813,12 +821,7 @@
       const params = new URLSearchParams(window.location.search);
       const convId = window.sidecar?.conversationId || params.get('conversationId') || '';
       try {
-        const queryUrl = `/api/exemptions?action=toggleCategory&category=${encodeURIComponent(categoryId)}&scope=${encodeURIComponent(currentScope)}&conversationId=${encodeURIComponent(convId)}`;
-        const res = await apiFetch(queryUrl, { 
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'toggleCategory', category: categoryId, scope: currentScope, conversationId: convId })
-        });
+        const res = await postJson('/api/exemptions', { action: 'toggleCategory', category: categoryId, scope: currentScope, conversationId: convId });
         if (res.ok) {
           const data = await res.json();
           if (data && data.exemptCategories) {
@@ -843,8 +846,7 @@
       const convId = window.sidecar?.conversationId || params.get('conversationId') || '';
 
       try {
-        const queryUrl = `/api/exemptions?action=add&ext=${encodeURIComponent(val)}&scope=${encodeURIComponent(currentScope)}&conversationId=${encodeURIComponent(convId)}`;
-        const res = await apiFetch(queryUrl, { method: 'GET' });
+        const res = await postJson('/api/exemptions', { action: 'add', ext: val, scope: currentScope, conversationId: convId });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         input.value = '';
         refreshData(true);
@@ -858,8 +860,7 @@
       const convId = window.sidecar?.conversationId || params.get('conversationId') || '';
 
       try {
-        const queryUrl = `/api/exemptions?action=remove&ext=${encodeURIComponent(ext)}&scope=${encodeURIComponent(currentScope)}&conversationId=${encodeURIComponent(convId)}`;
-        const res = await apiFetch(queryUrl, { method: 'GET' });
+        const res = await postJson('/api/exemptions', { action: 'remove', ext, scope: currentScope, conversationId: convId });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         refreshData(true);
       } catch (err) {
@@ -873,8 +874,7 @@
       const convId = window.sidecar?.conversationId || params.get('conversationId') || '';
 
       try {
-        const queryUrl = `/api/exemptions?action=reset&scope=${encodeURIComponent(currentScope)}&conversationId=${encodeURIComponent(convId)}`;
-        const res = await apiFetch(queryUrl, { method: 'GET' });
+        const res = await postJson('/api/exemptions', { action: 'reset', scope: currentScope, conversationId: convId });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         refreshData(true);
       } catch (err) {
@@ -981,17 +981,17 @@
             for (const ev of interceptions) {
               const displayPath = formatItemPath(ev.path || ev.tool);
               const agentBadge = (ev.agent && ev.agent !== 'horus' && ev.agent !== 'primary')
-                ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono bg-purple-500/20 text-purple-300 border border-purple-500/30 font-semibold flex-shrink-0" title="Triggered by subagent: ${ev.agent}">${ev.agent}</span>`
+                ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-mono bg-purple-500/20 text-purple-300 border border-purple-500/30 font-semibold flex-shrink-0" title="Triggered by subagent: ${esc(ev.agent)}">${esc(ev.agent)}</span>`
                 : '';
               items.push(`
                 <div class="p-2 rounded-lg bg-rose-500/10 border border-rose-500/20 flex justify-between items-center gap-3 transition" 
-                     title="Intercepted by Context Mode to reduce context size: ${ev.path || ev.tool}${ev.agent ? ' (Agent: ' + ev.agent + ')' : ''}">
+                     title="Intercepted by Context Mode to reduce context size: ${esc(ev.path || ev.tool)}${ev.agent ? ' (Agent: ' + esc(ev.agent) + ')' : ''}">
                   <div class="flex items-center gap-2 min-w-0 flex-1">
                     <span class="w-1.5 h-1.5 rounded-full bg-rose-400 flex-shrink-0"></span>
                     ${agentBadge}
                     <span class="truncate text-xs font-mono">
-                      <span class="font-bold text-rose-300">Blocked ${ev.tool}:</span> 
-                      <span class="text-slate-200">${displayPath}</span>
+                      <span class="font-bold text-rose-300">Blocked ${esc(ev.tool)}:</span> 
+                      <span class="text-slate-200">${esc(displayPath)}</span>
                     </span>
                   </div>
                   <div class="flex items-center gap-1.5 flex-shrink-0 font-mono text-[11px]">
@@ -1006,12 +1006,12 @@
           if (r.recentSources && r.recentSources.length > 0) {
             for (const src of r.recentSources) {
               items.push(`
-                <div onclick="inspectSource('${src.id}', '${encodeURIComponent(src.label)}')" 
+                <div onclick="inspectSource(decodeURIComponent('${jsArg(src.id)}'), '${jsArg(src.label)}', decodeURIComponent('${jsArg(src.worktree)}'))" 
                      class="p-2 rounded-lg bg-black/40 hover:bg-white/[0.06] border border-white/5 hover:border-indigo-500/40 flex justify-between items-center gap-3 cursor-pointer transition group" 
-                     title="Click to view indexed chunks in Search Inspector: ${src.label}">
+                     title="Click to view indexed chunks in Search Inspector: ${esc(src.label)}">
                   <div class="flex items-center gap-2 min-w-0 flex-1">
                     <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 group-hover:scale-125 transition-transform flex-shrink-0"></span>
-                    <span class="truncate text-slate-300 group-hover:text-white font-medium text-xs font-mono">${src.label}</span>
+                    <span class="truncate text-slate-300 group-hover:text-white font-medium text-xs font-mono">${esc(src.label)}</span>
                   </div>
                   <div class="flex items-center gap-1.5 flex-shrink-0 font-mono text-[11px]">
                     <span class="text-indigo-400">${formatBytes(src.bytes_total)}</span>
@@ -1045,7 +1045,7 @@
           scopeLabel = `CONVERSATION (${convId.slice(0, 8)}...)`;
         }
         document.getElementById('telemetry-source').innerHTML = `
-          Showing stats for: <span class="font-semibold text-slate-200">${scopeLabel}</span>
+          Showing stats for: <span class="font-semibold text-slate-200">${esc(scopeLabel)}</span>
         `;
 
       } catch (err) {
@@ -1061,7 +1061,7 @@
       }
     }
 
-    async function inspectSource(sourceId, encodedLabel) {
+    async function inspectSource(sourceId, encodedLabel, worktree) {
       const label = decodeURIComponent(encodedLabel || '');
       const input = document.getElementById('search-input');
       if (input) input.value = label;
@@ -1070,17 +1070,17 @@
       resultsDiv.innerHTML = '<div class="text-slate-400 italic text-xs">Loading chunks for source...</div>';
 
       try {
-        const res = await apiFetch(`/api/source-chunks?sourceId=${encodeURIComponent(sourceId)}`, { method: 'GET' });
+        const res = await apiFetch(`/api/source-chunks?sourceId=${encodeURIComponent(sourceId)}&worktree=${encodeURIComponent(worktree || '')}`, { method: 'GET' });
         if (res.ok) {
           const data = await res.json();
           if (data.chunks && data.chunks.length > 0) {
             resultsDiv.innerHTML = data.chunks.map((ch, idx) => `
               <div class="p-2.5 rounded-lg bg-black/50 border border-white/10 space-y-1.5">
                 <div class="flex justify-between text-xs text-indigo-400 font-mono">
-                  <span class="truncate font-semibold text-slate-200">${label} [Chunk ${idx + 1}/${data.chunks.length}]</span>
+                  <span class="truncate font-semibold text-slate-200">${esc(label)} [Chunk ${idx + 1}/${data.chunks.length}]</span>
                   <span class="bg-indigo-500/20 text-indigo-300 px-1.5 py-0.5 rounded text-[10px]">${ch.body.length} B</span>
                 </div>
-                <div class="text-[11px] text-slate-300 font-mono whitespace-pre-wrap break-all leading-relaxed">${ch.body.slice(0, 380)}${ch.body.length > 380 ? '...' : ''}</div>
+                <div class="text-[11px] text-slate-300 font-mono whitespace-pre-wrap break-all leading-relaxed">${esc(ch.body.slice(0, 380))}${ch.body.length > 380 ? '...' : ''}</div>
               </div>
             `).join('');
             const card = document.getElementById('search-inspector-card');
@@ -1115,17 +1115,17 @@
           resultsDiv.innerHTML = data.hits.map(h => `
             <div class="p-2.5 rounded-lg bg-black/50 border border-white/10 space-y-1.5">
               <div class="flex justify-between text-xs text-indigo-400 font-mono">
-                <span class="truncate font-semibold text-slate-200">${h.title || h.sourceId}</span>
+                <span class="truncate font-semibold text-slate-200">${esc(h.title || h.path)}</span>
                 <span class="bg-indigo-500/20 text-indigo-300 px-1.5 py-0.5 rounded text-[10px]">RRF: ${h.rrfScore}</span>
               </div>
-              <div class="text-[11px] text-slate-300 font-mono whitespace-pre-wrap break-all leading-relaxed">${h.snippet.slice(0, 260)}...</div>
+              <div class="text-[11px] text-slate-300 font-mono whitespace-pre-wrap break-all leading-relaxed">${esc(h.snippet.slice(0, 260))}...</div>
             </div>
           `).join('');
         } else {
           resultsDiv.innerHTML = '<div class="text-slate-500 text-xs p-2">No matching chunks found.</div>';
         }
       } catch (err) {
-        resultsDiv.innerHTML = `<div class="text-rose-400 text-xs p-2">Search failed: ${err.message}</div>`;
+        resultsDiv.innerHTML = `<div class="text-rose-400 text-xs p-2">Search failed: ${esc(err.message)}</div>`;
       }
     }
 
@@ -1143,8 +1143,8 @@
       if (!confirm(confirmMsg)) return;
 
       try {
-        const queryUrl = `/api/purge?scope=${encodeURIComponent(currentScope)}&conversationId=${encodeURIComponent(convId)}`;
-        await apiFetch(queryUrl, { method: 'GET' });
+        const res = await postJson('/api/purge', { scope: currentScope, conversationId: convId });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         refreshData(true);
       } catch (err) {
         alert("Purge failed: " + err.message);

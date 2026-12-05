@@ -14,6 +14,42 @@ export const SNIPPET_MAX_BYTES = DEFAULT_SNIPPET_BYTES;
 export const RRF_K = 60;
 export const STATE_BUDGET = 2048;
 
+// One row per (worktree, path): the database is shared by every project on the machine.
+const SOURCES_DDL = (name) => `
+  CREATE TABLE IF NOT EXISTS ${name} (
+    path TEXT NOT NULL,
+    session_id TEXT NOT NULL,
+    worktree TEXT NOT NULL,
+    agent TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    label TEXT NOT NULL,
+    bytes_total INTEGER NOT NULL DEFAULT 0,
+    chunk_count INTEGER NOT NULL DEFAULT 0,
+    created_ts INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    accessed_ts INTEGER NOT NULL,
+    mtime INTEGER DEFAULT 0,
+    PRIMARY KEY (worktree, path)
+  );`;
+
+const TRIGRAM_DDL = (name) => `
+  CREATE VIRTUAL TABLE IF NOT EXISTS ${name} USING fts5(
+    path UNINDEXED,
+    session_id UNINDEXED,
+    ord UNINDEXED,
+    start_line UNINDEXED,
+    end_line UNINDEXED,
+    context UNINDEXED,
+    body,
+    worktree UNINDEXED,
+    tokenize = 'trigram'
+  );`;
+
+const SOURCE_COLUMNS =
+  "path, session_id, worktree, agent, kind, label, bytes_total, chunk_count, created_ts, created_at, accessed_ts, mtime";
+
+const sourceKey = (worktree, sourcePath) => `${worktree}\u0000${sourcePath}`;
+
 export const FILE_CATEGORIES = {
   images: {
     id: "images",
@@ -183,29 +219,12 @@ export class ContextModeStore {
     }
 
     // Standard tables
+    this.db.exec(SOURCES_DDL("sources"));
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS meta (
         key TEXT PRIMARY KEY,
         value TEXT NOT NULL
       );
-
-      CREATE TABLE IF NOT EXISTS sources (
-        path TEXT PRIMARY KEY,
-        session_id TEXT NOT NULL,
-        worktree TEXT NOT NULL,
-        agent TEXT NOT NULL,
-        kind TEXT NOT NULL,
-        label TEXT NOT NULL,
-        bytes_total INTEGER NOT NULL DEFAULT 0,
-        chunk_count INTEGER NOT NULL DEFAULT 0,
-        created_ts INTEGER NOT NULL,
-        created_at TEXT NOT NULL,
-        accessed_ts INTEGER NOT NULL,
-        mtime INTEGER DEFAULT 0
-      );
-
-      CREATE INDEX IF NOT EXISTS idx_sources_session ON sources(session_id);
-      CREATE INDEX IF NOT EXISTS idx_sources_worktree ON sources(worktree);
 
       CREATE TABLE IF NOT EXISTS events (
         seq INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -247,17 +266,9 @@ export class ContextModeStore {
         tokenize = 'porter unicode61 remove_diacritics 2'
       );
 
-      CREATE VIRTUAL TABLE IF NOT EXISTS chunks_tri USING fts5(
-        path UNINDEXED,
-        session_id UNINDEXED,
-        ord UNINDEXED,
-        start_line UNINDEXED,
-        end_line UNINDEXED,
-        context UNINDEXED,
-        body,
-        tokenize = 'trigram'
-      );
     `);
+
+    this.db.exec(TRIGRAM_DDL("chunks_tri"));
 
     // Schema migration check: upgrade existing v2/v3 databases to v4
     try {
@@ -297,29 +308,80 @@ export class ContextModeStore {
             tokenize = 'porter unicode61 remove_diacritics 2'
           );
 
-          CREATE VIRTUAL TABLE IF NOT EXISTS chunks_tri USING fts5(
-            path UNINDEXED,
-            session_id UNINDEXED,
-            ord UNINDEXED,
-            start_line UNINDEXED,
-            end_line UNINDEXED,
-            context UNINDEXED,
-            body,
-            tokenize = 'trigram'
-          );
         `);
+        this.db.exec(TRIGRAM_DDL("chunks_tri"));
         this.db.exec("DELETE FROM sources;");
       }
     } catch {
       // Best-effort migration
     }
 
+    this.migrateToWorktreeKeys();
+
     const versionRow = this.db.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get();
     if (!versionRow) {
-      this.db.prepare("INSERT INTO meta(key, value) VALUES ('schema_version', '4')").run();
+      this.db.prepare("INSERT INTO meta(key, value) VALUES ('schema_version', '5')").run();
     } else {
-      this.db.prepare("UPDATE meta SET value = '4' WHERE key = 'schema_version'").run();
+      this.db.prepare("UPDATE meta SET value = '5' WHERE key = 'schema_version'").run();
     }
+  }
+
+  /** v4 -> v5: key sources by (worktree, path) and record the worktree on trigram rows. */
+  migrateToWorktreeKeys() {
+    const oldSources = () =>
+      !this.db.prepare("PRAGMA table_info(sources)").all().some((c) => c.name === "worktree" && c.pk > 0);
+    const oldTrigram = () =>
+      !this.db.prepare("PRAGMA table_info(chunks_tri)").all().some((c) => c.name === "worktree");
+    if (!oldSources() && !oldTrigram()) return;
+    this.transaction(() => {
+      // Re-checked inside the write lock: another process may have migrated first.
+      if (oldTrigram()) {
+        this.db.exec(TRIGRAM_DDL("chunks_tri_v5"));
+        this.db.exec(`
+          INSERT INTO chunks_tri_v5 (path, session_id, ord, start_line, end_line, context, body, worktree)
+          SELECT t.path, t.session_id, t.ord, t.start_line, t.end_line, t.context, t.body, s.worktree
+          FROM chunks_tri t JOIN sources s ON s.path = t.path;
+          DROP TABLE chunks_tri;
+          ALTER TABLE chunks_tri_v5 RENAME TO chunks_tri;
+        `);
+      }
+      if (oldSources()) {
+        this.db.exec(SOURCES_DDL("sources_v5"));
+        this.db.exec(`
+          INSERT INTO sources_v5 (${SOURCE_COLUMNS}) SELECT ${SOURCE_COLUMNS} FROM sources;
+          DROP TABLE sources;
+          ALTER TABLE sources_v5 RENAME TO sources;
+          CREATE INDEX IF NOT EXISTS idx_sources_session ON sources(session_id);
+          CREATE INDEX IF NOT EXISTS idx_sources_worktree ON sources(worktree);
+        `);
+      }
+    });
+  }
+
+  /** Run `work` atomically. */
+  transaction(work) {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const result = work();
+      this.db.exec("COMMIT");
+      return result;
+    } catch (err) {
+      this.db.exec("ROLLBACK");
+      throw err;
+    }
+  }
+
+  /** Remove sources and their chunks. `rows` carry { path, worktree }. */
+  deleteSources(rows) {
+    if (!rows.length) return;
+    const statements = ["chunks", "chunks_tri", "sources"].map((table) =>
+      this.db.prepare(`DELETE FROM ${table} WHERE path = ? AND worktree = ?`)
+    );
+    this.transaction(() => {
+      for (const row of rows) {
+        for (const statement of statements) statement.run(row.path, row.worktree);
+      }
+    });
   }
 
   /** Split content into chunks using intelligent semantic chunker */
@@ -339,7 +401,8 @@ export class ContextModeStore {
     content,
     path: filePath = null,
     sourceId = null,
-    mtime = 0
+    mtime = 0,
+    prune = true
   }) {
     this.open();
     const sid = sessionId || "default";
@@ -369,29 +432,31 @@ export class ContextModeStore {
     `);
 
     const insertChunkTri = this.db.prepare(`
-      INSERT INTO chunks_tri (path, session_id, ord, start_line, end_line, context, body)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO chunks_tri (path, session_id, ord, start_line, end_line, context, body, worktree)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
-    insertSource.run(targetPath, sid, wt, ag, k, lbl, totalBytes, chunkCount, now, isoDate, now, mtime || 0);
+    this.transaction(() => {
+      insertSource.run(targetPath, sid, wt, ag, k, lbl, totalBytes, chunkCount, now, isoDate, now, mtime || 0);
 
-    // Clean up any existing chunks for this path to ensure idempotent re-indexing
-    this.db.prepare("DELETE FROM chunks WHERE path = ?").run(targetPath);
-    this.db.prepare("DELETE FROM chunks_tri WHERE path = ?").run(targetPath);
+      // Clean up any existing chunks for this path to ensure idempotent re-indexing
+      this.db.prepare("DELETE FROM chunks WHERE path = ? AND worktree = ?").run(targetPath, wt);
+      this.db.prepare("DELETE FROM chunks_tri WHERE path = ? AND worktree = ?").run(targetPath, wt);
 
-    for (let ord = 0; ord < chunkCount; ord++) {
-      const item = chunks[ord];
-      const chunkText = typeof item === "string" ? item : (item.text || "");
-      const startLine = (typeof item === "object" && item.startLine != null) ? item.startLine : 1;
-      const endLine = (typeof item === "object" && item.endLine != null) ? item.endLine : (chunkText.split("\n").length);
-      const context = (typeof item === "object" && item.context) ? item.context : lbl;
-      const chunkTitle = context && context !== lbl ? `${lbl} > ${context}` : lbl;
+      for (let ord = 0; ord < chunkCount; ord++) {
+        const item = chunks[ord];
+        const chunkText = typeof item === "string" ? item : (item.text || "");
+        const startLine = (typeof item === "object" && item.startLine != null) ? item.startLine : 1;
+        const endLine = (typeof item === "object" && item.endLine != null) ? item.endLine : (chunkText.split("\n").length);
+        const context = (typeof item === "object" && item.context) ? item.context : lbl;
+        const chunkTitle = context && context !== lbl ? `${lbl} > ${context}` : lbl;
 
-      insertChunk.run(targetPath, sid, wt, ag, ord, startLine, endLine, context, chunkText, chunkTitle);
-      insertChunkTri.run(targetPath, sid, ord, startLine, endLine, context, chunkText);
-    }
+        insertChunk.run(targetPath, sid, wt, ag, ord, startLine, endLine, context, chunkText, chunkTitle);
+        insertChunkTri.run(targetPath, sid, ord, startLine, endLine, context, chunkText, wt);
+      }
+    });
 
-    this.pruneStaleSources();
+    if (prune) this.pruneStaleSources({ protect: new Set([sourceKey(wt, targetPath)]) });
 
     return {
       path: targetPath,
@@ -437,7 +502,9 @@ export class ContextModeStore {
       const canonicalPath = this.resolveFilePath(absPath, normCwd);
       const currentMtime = Math.round(stat.mtimeMs);
 
-      const existing = this.db.prepare("SELECT path, mtime, bytes_total FROM sources WHERE path = ?").get(canonicalPath);
+      const existing = this.db
+        .prepare("SELECT path, mtime, bytes_total FROM sources WHERE path = ? AND worktree = ?")
+        .get(canonicalPath, normCwd);
       if (existing && existing.mtime === currentMtime && existing.bytes_total === stat.size) {
         return { path: canonicalPath, isDir: false, exists: true, wasReindexed: false };
       }
@@ -463,7 +530,8 @@ export class ContextModeStore {
     // 2b. Directory
     if (stat.isDirectory()) {
       let canonicalDir = this.resolveFilePath(absPath, normCwd);
-      if (!canonicalDir.endsWith("/")) canonicalDir += "/";
+      // "" is the project root itself: every relative path in this worktree.
+      if (canonicalDir && !canonicalDir.endsWith("/")) canonicalDir += "/";
 
       const maxBytes = this.getMaxAutoIndexBytes(sessionId);
       const exemptExts = this.getExemptExtensions(sessionId);
@@ -492,13 +560,17 @@ export class ContextModeStore {
 
       scan(absPath);
 
+      const protect = new Set();
       for (const f of files) {
         try {
           const fStat = fs.statSync(f);
           if (maxBytes > 0 && fStat.size > maxBytes) continue;
           const fCanonical = this.resolveFilePath(f, normCwd);
           const fMtime = Math.round(fStat.mtimeMs);
-          const exist = this.db.prepare("SELECT path, mtime, bytes_total FROM sources WHERE path = ?").get(fCanonical);
+          protect.add(sourceKey(normCwd, fCanonical));
+          const exist = this.db
+            .prepare("SELECT path, mtime, bytes_total FROM sources WHERE path = ? AND worktree = ?")
+            .get(fCanonical, normCwd);
           if (!exist || exist.mtime !== fMtime || exist.bytes_total !== fStat.size) {
             const content = fs.readFileSync(f, "utf8");
             this.indexContent({
@@ -509,11 +581,21 @@ export class ContextModeStore {
               label: fCanonical,
               path: fCanonical,
               content,
-              mtime: fMtime
+              mtime: fMtime,
+              prune: false
             });
           }
         } catch {}
       }
+
+      // Forget files that no longer exist, so a search cannot report deleted code.
+      const gone = this.db
+        .prepare("SELECT path, worktree FROM sources WHERE worktree = ? AND kind = 'file'")
+        .all(normCwd)
+        .filter((row) => row.path.startsWith(canonicalDir) && !fs.existsSync(path.resolve(normCwd, row.path)));
+      this.deleteSources(gone);
+      // Pruned only now, and never the files this search needs.
+      this.pruneStaleSources({ protect });
 
       return { path: canonicalDir, isDir: true, exists: true };
     }
@@ -545,6 +627,34 @@ export class ContextModeStore {
 
     const scores = new Map();
 
+    // Shared WHERE clause for both indexes.
+    const where = [];
+    const whereParams = [];
+    if (pathFilter !== null) {
+      if (!isDir) {
+        where.push("path = ?");
+        whereParams.push(pathFilter);
+      } else if (pathFilter) {
+        where.push("path LIKE ? ESCAPE '!'");
+        whereParams.push(`${pathFilter.replace(/[!%_]/g, "!$&")}%`);
+      }
+      if (worktree) {
+        where.push("worktree = ?");
+        whereParams.push(worktree);
+      }
+    } else {
+      if (scope === "session" && sessionId) {
+        where.push("session_id = ?");
+        whereParams.push(sessionId);
+      }
+      // Session ids are not unique across projects ("default"), so stay in this worktree.
+      if (worktree && scope !== "all") {
+        where.push("worktree = ?");
+        whereParams.push(worktree);
+      }
+    }
+    const filterSql = where.map((clause) => ` AND ${clause}`).join("");
+
     for (const q of queryList) {
       if (!q || typeof q !== "string") continue;
       const porterQ = sanitizeFtsQuery(q);
@@ -557,30 +667,15 @@ export class ContextModeStore {
           FROM chunks
           WHERE chunks MATCH ?
         `;
-        const params = [porterQ];
-
-        if (pathFilter) {
-          if (isDir) {
-            sql += " AND path LIKE ?";
-            params.push(`${pathFilter}%`);
-          } else {
-            sql += " AND path = ?";
-            params.push(pathFilter);
-          }
-        } else if (scope === "session" && sessionId) {
-          sql += " AND session_id = ?";
-          params.push(sessionId);
-        } else if (scope === "worktree" && worktree) {
-          sql += " AND worktree = ?";
-          params.push(worktree);
-        }
+        const params = [porterQ, ...whereParams];
+        sql += filterSql;
 
         sql += " ORDER BY rank LIMIT 30";
 
         try {
           const rows = this.db.prepare(sql).all(...params);
           rows.forEach((row, rankIdx) => {
-            const key = `${row.path}:${row.ord}`;
+            const key = `${sourceKey(row.worktree, row.path)}:${row.ord}`;
             const rrf = 1.0 / (RRF_K + rankIdx + 1);
             const existing = scores.get(key);
             if (existing) {
@@ -611,31 +706,19 @@ export class ContextModeStore {
       // 2. Trigram FTS5
       if (trigramQ) {
         let sqlTri = `
-          SELECT rowid, path, ord, start_line, end_line, context, body, session_id
+          SELECT rowid, path, ord, start_line, end_line, context, body, session_id, worktree
           FROM chunks_tri
           WHERE chunks_tri MATCH ?
         `;
-        const paramsTri = [trigramQ];
-
-        if (pathFilter) {
-          if (isDir) {
-            sqlTri += " AND path LIKE ?";
-            paramsTri.push(`${pathFilter}%`);
-          } else {
-            sqlTri += " AND path = ?";
-            paramsTri.push(pathFilter);
-          }
-        } else if (scope === "session" && sessionId) {
-          sqlTri += " AND session_id = ?";
-          paramsTri.push(sessionId);
-        }
+        const paramsTri = [trigramQ, ...whereParams];
+        sqlTri += filterSql;
 
         sqlTri += " LIMIT 30";
 
         try {
           const rowsTri = this.db.prepare(sqlTri).all(...paramsTri);
           rowsTri.forEach((row, rankIdx) => {
-            const key = `${row.path}:${row.ord}`;
+            const key = `${sourceKey(row.worktree, row.path)}:${row.ord}`;
             const rrf = 1.0 / (RRF_K + rankIdx + 1);
             const existing = scores.get(key);
             if (existing) {
@@ -652,7 +735,7 @@ export class ContextModeStore {
                 body: row.body,
                 title: "",
                 sessionId: row.session_id,
-                worktree: "",
+                worktree: row.worktree,
                 rrfScore: rrf,
                 matches: [{ query: q, type: "trigram", rank: rankIdx + 1 }]
               });
@@ -773,7 +856,7 @@ export class ContextModeStore {
     if (sid === "all" || sid === "lifetime") {
       sources = this.db
         .prepare(`
-          SELECT id, label, kind, bytes_total, chunk_count, created_at
+          SELECT path AS id, path, worktree, label, kind, bytes_total, chunk_count, created_at
           FROM sources
           ORDER BY created_ts DESC
           LIMIT ?
@@ -790,7 +873,7 @@ export class ContextModeStore {
     } else if (sid === "app" && sinceIso) {
       sources = this.db
         .prepare(`
-          SELECT path, label, kind, bytes_total, chunk_count, created_at
+          SELECT path AS id, path, worktree, label, kind, bytes_total, chunk_count, created_at
           FROM sources
           WHERE created_at >= ? OR created_ts >= ?
           ORDER BY created_ts DESC
@@ -809,7 +892,7 @@ export class ContextModeStore {
     } else {
       sources = this.db
         .prepare(`
-          SELECT path, label, kind, bytes_total, chunk_count, created_at
+          SELECT path AS id, path, worktree, label, kind, bytes_total, chunk_count, created_at
           FROM sources
           WHERE session_id = ?
           ORDER BY created_ts DESC
@@ -842,12 +925,13 @@ export class ContextModeStore {
   }
 
   /** Retrieve all chunks for a specific path */
-  getSourceChunks(targetPath) {
+  getSourceChunks(targetPath, worktree = null) {
     this.open();
     if (!targetPath) return [];
-    return this.db
-      .prepare("SELECT ord, body, title, start_line, end_line, context FROM chunks WHERE path = ? ORDER BY ord ASC")
-      .all(targetPath);
+    const sql = "SELECT ord, body, title, start_line, end_line, context FROM chunks WHERE path = ?";
+    return worktree
+      ? this.db.prepare(`${sql} AND worktree = ? ORDER BY ord ASC`).all(targetPath, worktree)
+      : this.db.prepare(`${sql} ORDER BY ord ASC`).all(targetPath);
   }
 
   /** Calculate token savings & statistics */
@@ -999,18 +1083,17 @@ export class ContextModeStore {
 
     if (scope === "app" && sinceTs) {
       const sinceIso = new Date(sinceTs).toISOString();
-      const paths = this.db.prepare("SELECT path FROM sources WHERE created_at >= ? OR created_ts >= ?").all(sinceIso, sinceTs).map((r) => r.path);
-      for (const p of paths) {
-        this.db.prepare("DELETE FROM chunks WHERE path = ?").run(p);
-        this.db.prepare("DELETE FROM chunks_tri WHERE path = ?").run(p);
-      }
-      this.db.prepare("DELETE FROM sources WHERE created_at >= ? OR created_ts >= ?").run(sinceIso, sinceTs);
+      const rows = this.db
+        .prepare("SELECT path, worktree FROM sources WHERE created_at >= ? OR created_ts >= ?")
+        .all(sinceIso, sinceTs);
+      this.deleteSources(rows);
       this.db.prepare("DELETE FROM events WHERE created_at >= ?").run(sinceIso);
-      return { ok: true, purged: "app", count: paths.length };
+      return { ok: true, purged: "app", count: rows.length };
     }
 
     if (scope === "worktree" && worktree) {
       this.db.prepare("DELETE FROM chunks WHERE worktree = ?").run(worktree);
+      this.db.prepare("DELETE FROM chunks_tri WHERE worktree = ?").run(worktree);
       this.db.prepare("DELETE FROM sources WHERE worktree = ?").run(worktree);
       this.db.prepare("DELETE FROM events WHERE worktree = ?").run(worktree);
       return { ok: true, purged: "worktree", worktree };
@@ -1486,46 +1569,22 @@ export class ContextModeStore {
    * Automatic LRU pruning: limits the number of indexed sources and chunks
    * to avoid unbounded database expansion.
    */
-  pruneStaleSources({ maxSourcesPerSession = 50, maxTotalSources = 200 } = {}) {
+  pruneStaleSources({ maxSourcesPerSession = 500, maxTotalSources = 2000, protect = new Set() } = {}) {
     this.open();
     try {
-      // 1. Prune sources exceeding per-session cap
-      const excessSessionSources = this.db
-        .prepare(`
-          SELECT path FROM sources
-          WHERE path NOT IN (
-            SELECT path FROM sources s2
-            WHERE s2.session_id = sources.session_id
-            ORDER BY s2.created_ts DESC
-            LIMIT ?
-          )
-        `)
-        .all(maxSourcesPerSession);
-
-      if (excessSessionSources.length > 0) {
-        const paths = excessSessionSources.map((r) => r.path);
-        const placeholders = paths.map(() => "?").join(",");
-        this.db.prepare(`DELETE FROM chunks WHERE path IN (${placeholders})`).run(...paths);
-        this.db.prepare(`DELETE FROM chunks_tri WHERE path IN (${placeholders})`).run(...paths);
-        this.db.prepare(`DELETE FROM sources WHERE path IN (${placeholders})`).run(...paths);
+      const newestFirst = this.db
+        .prepare("SELECT path, worktree, session_id FROM sources ORDER BY created_ts DESC, rowid DESC")
+        .all();
+      const perSession = new Map();
+      const kept = [];
+      const doomed = [];
+      for (const row of newestFirst) {
+        const count = (perSession.get(row.session_id) || 0) + 1;
+        perSession.set(row.session_id, count);
+        (count > maxSourcesPerSession ? doomed : kept).push(row);
       }
-
-      // 2. Prune global total sources if over cap
-      const totalCountRow = this.db.prepare("SELECT count(*) as count FROM sources").get();
-      if (totalCountRow && totalCountRow.count > maxTotalSources) {
-        const deleteCount = totalCountRow.count - maxTotalSources;
-        const oldest = this.db
-          .prepare("SELECT path FROM sources ORDER BY created_ts ASC LIMIT ?")
-          .all(deleteCount);
-
-        if (oldest.length > 0) {
-          const paths = oldest.map((r) => r.path);
-          const placeholders = paths.map(() => "?").join(",");
-          this.db.prepare(`DELETE FROM chunks WHERE path IN (${placeholders})`).run(...paths);
-          this.db.prepare(`DELETE FROM chunks_tri WHERE path IN (${placeholders})`).run(...paths);
-          this.db.prepare(`DELETE FROM sources WHERE path IN (${placeholders})`).run(...paths);
-        }
-      }
+      doomed.push(...kept.slice(maxTotalSources));
+      this.deleteSources(doomed.filter((row) => !protect.has(sourceKey(row.worktree, row.path))));
     } catch {
       // Best-effort auto-prune
     }

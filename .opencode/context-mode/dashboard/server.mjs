@@ -2,7 +2,6 @@ import fs from "node:fs";
 import path from "node:path";
 import http from "node:http";
 import os from "node:os";
-import { execSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { ContextModeStore, FILE_CATEGORIES } from "../lib/store.js";
 
@@ -114,8 +113,55 @@ function getStatsPayload(data, defaultConvId = "default") {
 {
   // Standalone HTTP server for preview/testing
   const port = process.env.PORT || 8765;
-  const server = http.createServer((req, res) => {
+  const MAX_BODY_BYTES = 64 * 1024;
+  const extraHosts = (process.env.HORUS_DASHBOARD_ALLOWED_HOSTS || "").split(",").map((h) => h.trim()).filter(Boolean);
+
+  const sendJson = (res, status, payload) => {
+    res.writeHead(status, { "Content-Type": "application/json", "X-Content-Type-Options": "nosniff" });
+    res.end(JSON.stringify(payload));
+  };
+
+  // Binding to loopback is not enough: any web page in the same browser can send requests here,
+  // and DNS rebinding can make a foreign name resolve to 127.0.0.1.
+  const isTrusted = (req) => {
+    const bound = server.address().port;
+    const hosts = [`127.0.0.1:${bound}`, `localhost:${bound}`, ...extraHosts];
+    if (!hosts.includes(req.headers.host)) return false;
+    const origin = req.headers.origin;
+    return !origin || hosts.some((h) => origin === `http://${h}` || origin === `https://${h}`);
+  };
+
+  // Every state change is a JSON POST. Browsers cannot send that cross-origin without a preflight.
+  const withJsonBody = (req, res, handle) => {
+    if (req.method !== "POST") return sendJson(res, 405, { error: "use POST" });
+    if (!/^application\/json\b/i.test(req.headers["content-type"] || "")) {
+      return sendJson(res, 415, { error: "content-type must be application/json" });
+    }
+    let body = "";
+    let tooLarge = false;
+    req.on("data", (c) => {
+      if (tooLarge) return;
+      body += c;
+      if (body.length > MAX_BODY_BYTES) {
+        tooLarge = true;
+        sendJson(res, 413, { error: "request too large" });
+      }
+    });
+    req.on("end", () => {
+      if (tooLarge) return;
+      try {
+        const data = JSON.parse(body || "{}");
+        if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("body must be a JSON object");
+        handle(data);
+      } catch (e) {
+        sendJson(res, 400, { error: e.message });
+      }
+    });
+  };
+
+  const route = (req, res) => {
     const url = new URL(req.url, `http://localhost:${port}`);
+    if (!isTrusted(req)) return sendJson(res, 403, { error: "forbidden origin" });
 
     if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html")) {
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
@@ -131,7 +177,7 @@ function getStatsPayload(data, defaultConvId = "default") {
       return;
     }
 
-    if ((req.method === "GET" || req.method === "POST") && url.pathname === "/api/cutoff") {
+    if (url.pathname === "/api/cutoff") {
       const handleCutoffReq = (data) => {
         const { scope, targetSid, convId } = resolveTargetSession(data);
         const cutoffBytes = data.cutoff === "none" || data.cutoff === 0 || data.cutoff === "0" ? 0 : parseInt(data.cutoff, 10);
@@ -149,25 +195,11 @@ function getStatsPayload(data, defaultConvId = "default") {
           })
         );
       };
-      if (req.method === "GET") {
-        const data = Object.fromEntries(url.searchParams.entries());
-        handleCutoffReq(data);
-      } else {
-        let body = "";
-        req.on("data", (c) => (body += c));
-        req.on("end", () => {
-          try {
-            handleCutoffReq(JSON.parse(body || "{}"));
-          } catch (e) {
-            res.writeHead(400, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ error: e.message }));
-          }
-        });
-      }
+      withJsonBody(req, res, handleCutoffReq);
       return;
     }
 
-    if ((req.method === "GET" || req.method === "POST") && url.pathname === "/api/auto-index-limit") {
+if (url.pathname === "/api/auto-index-limit") {
       const handleAutoIndexReq = (data) => {
         const { scope, targetSid, convId } = resolveTargetSession(data);
         const limitBytes = data.limit === "none" || data.limit === 0 || data.limit === "0" ? 0 : parseInt(data.limit, 10);
@@ -185,25 +217,11 @@ function getStatsPayload(data, defaultConvId = "default") {
           })
         );
       };
-      if (req.method === "GET") {
-        const data = Object.fromEntries(url.searchParams.entries());
-        handleAutoIndexReq(data);
-      } else {
-        let body = "";
-        req.on("data", (c) => (body += c));
-        req.on("end", () => {
-          try {
-            handleAutoIndexReq(JSON.parse(body || "{}"));
-          } catch (e) {
-            res.writeHead(400, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ error: e.message }));
-          }
-        });
-      }
+      withJsonBody(req, res, handleAutoIndexReq);
       return;
     }
 
-    if ((req.method === "GET" || req.method === "POST") && (url.pathname === "/api/toggle-active" || url.pathname === "/api/paused")) {
+if ((url.pathname === "/api/toggle-active" || url.pathname === "/api/paused")) {
       const handleToggleReq = (data) => {
         const { scope, targetSid } = resolveTargetSession(data);
         const current = store.isPaused(targetSid);
@@ -212,25 +230,11 @@ function getStatsPayload(data, defaultConvId = "default") {
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ ok: true, isPaused: saved, scope, sessionId: targetSid }));
       };
-      if (req.method === "GET") {
-        const data = Object.fromEntries(url.searchParams.entries());
-        handleToggleReq(data);
-      } else {
-        let body = "";
-        req.on("data", (c) => (body += c));
-        req.on("end", () => {
-          try {
-            handleToggleReq(JSON.parse(body || "{}"));
-          } catch (e) {
-            res.writeHead(400, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ error: e.message }));
-          }
-        });
-      }
+      withJsonBody(req, res, handleToggleReq);
       return;
     }
 
-    if ((req.method === "GET" || req.method === "POST") && url.pathname === "/api/exemptions") {
+if (url.pathname === "/api/exemptions") {
       const handleExemptReq = (data) => {
         const { scope, targetSid } = resolveTargetSession(data);
         const action = data.action || "get";
@@ -258,24 +262,11 @@ function getStatsPayload(data, defaultConvId = "default") {
           sessionId: targetSid
         }));
       };
-      if (req.method === "GET") {
-        const data = Object.fromEntries(url.searchParams.entries());
-        handleExemptReq(data);
-      } else {
-        let body = "";
-        req.on("data", (c) => (body += c));
-        req.on("end", () => {
-          try {
-            handleExemptReq(JSON.parse(body || "{}"));
-          } catch (e) {
-            res.writeHead(400, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ error: e.message }));
-          }
-        });
-      }
+      withJsonBody(req, res, handleExemptReq);
       return;
     }
-    if ((req.method === "GET" || req.method === "POST") && url.pathname === "/api/purge") {
+
+if (url.pathname === "/api/purge") {
       const handlePurgeReq = (data) => {
         const { scope, convId } = resolveTargetSession(data);
         let result;
@@ -289,25 +280,11 @@ function getStatsPayload(data, defaultConvId = "default") {
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify(result));
       };
-      if (req.method === "GET") {
-        const data = Object.fromEntries(url.searchParams.entries());
-        handlePurgeReq(data);
-      } else {
-        let body = "";
-        req.on("data", (c) => (body += c));
-        req.on("end", () => {
-          try {
-            handlePurgeReq(JSON.parse(body || "{}"));
-          } catch (e) {
-            res.writeHead(400, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ error: e.message }));
-          }
-        });
-      }
+      withJsonBody(req, res, handlePurgeReq);
       return;
     }
 
-    if (req.method === "GET" && url.pathname === "/api/doctor") {
+if (req.method === "GET" && url.pathname === "/api/doctor") {
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify(store.doctor()));
       return;
@@ -331,32 +308,32 @@ function getStatsPayload(data, defaultConvId = "default") {
 
     if (req.method === "GET" && url.pathname === "/api/source-chunks") {
       const sourceId = url.searchParams.get("sourceId");
-      const chunks = store.getSourceChunks(sourceId);
+      const chunks = store.getSourceChunks(sourceId, url.searchParams.get("worktree"));
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ ok: true, sourceId, chunks }));
       return;
     }
 
-    if (req.method === "POST" && url.pathname === "/api/search") {
-      let body = "";
-      req.on("data", (c) => (body += c));
-      req.on("end", () => {
-        try {
-          const data = JSON.parse(body || "{}");
-          const queries = Array.isArray(data.queries) ? data.queries : [data.query || ""];
-          const result = store.search({ queries, limit: 5 });
-          res.writeHead(200, { "Content-Type": "application/json" });
-          res.end(JSON.stringify(result));
-        } catch (e) {
-          res.writeHead(400, { "Content-Type": "application/json" });
-          res.end(JSON.stringify({ error: e.message }));
-        }
+    if (url.pathname === "/api/search") {
+      withJsonBody(req, res, (data) => {
+        const queries = Array.isArray(data.queries) ? data.queries : [data.query || ""];
+        sendJson(res, 200, store.search({ queries, limit: 5 }));
       });
       return;
     }
 
     res.writeHead(404);
     res.end("Not Found");
+  };
+
+  const server = http.createServer((req, res) => {
+    try {
+      route(req, res);
+    } catch (e) {
+      // One bad request must not take the dashboard down.
+      if (!res.headersSent) sendJson(res, 500, { error: e.message });
+      else res.end();
+    }
   });
 
   server.listen(port, "127.0.0.1", () => {

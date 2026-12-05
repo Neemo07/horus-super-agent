@@ -1,15 +1,69 @@
+## [0.11.2] - 2026-12-05
+
+### Changed
+- **Oversized functions split** in Foundry, the validator, the installers, the todo tool, upstream sync, the database migration and `plan.py done`. The largest function in `scripts/` and `plan.py` is now 61 lines (was 134). Behaviour was compared before and after against recorded scenarios.
+- **Repeated rules removed.** `AGENTS.md` is the single home; the `horus` agent prompt (13.4 KB to 9.9 KB) and `anti-hallucination-harness` (3.4 KB to 1.8 KB) now point to it. The agent prompt keeps a one-line `question` crash guard.
+- Dead code for an unused `"*"` skill group removed from `sync_upstream.py`.
+
+### Fixed
+- Installers kept your own `AGENTS.md`, or one from the previous release, without saying that this release's rules were therefore not loaded. They now warn.
+- The todo tool printed a Python traceback when it refused a file, a path or a busy port; it now prints `ERROR: ...`.
+- Two upstream syncs in the same second shared a backup folder, nesting one backup inside the other.
+
+### Restored — Release Assets Dropped by the Rewrite
+- Reinstated `.github/workflows/ci.yml`, `ruff.toml` and `CONTRIBUTING.md`, which the update deleted from the tree again.
+- Re-anchored the `.gitignore` runtime paths to the repo root (`/task_plan.md`, `/findings.md`, `/progress.md`, `/evidence/`, `/.horus/`, `/graphify-out/`).
+- Restored the `sys.stdout`/`sys.stderr` UTF-8 reconfigure guard in `scripts/horus_foundry.py`; without it `--help` raises `UnicodeEncodeError` on a cp1252 console.
+- Re-applied the README CI badge, the pyyaml and ruff lines in Verify & Test, and the CONTRIBUTING / ci.yml / ruff.toml links.
+- Pointed CI at `python -m unittest discover -s tests` so the new `tests/test_gates.py` runs; it was previously excluded while only `tests.test_horus` ran.
+- Corrected the README catalog total to the measured `5,139` chars (49 skills, max 127, 61 headroom).
+
+## [0.11.1] - 2026-12-05
+
+### Changed
+- **`autonomous-critical-thinking` is always on.** A compact core in `AGENTS.md` §3 applies to every task that changes something or will be relied on; the full playbook loads for T3 and long or unattended T2 work. It reaches OpenCode, Antigravity and DeepSeek Harness. Upgrades keep an old `AGENTS.md`, so copy the new one over it (or use `--force-config`, which also replaces other config files); the installer now says so.
+- Resolved instruction clashes: report label is `PROOF:` (subagent `STATUS:` is unchanged), only the primary agent runs `plan.py start/done` or dispatches `reviewer`, `[T3]` changes are reviewed even on the trivial pipeline, and T1-T3 are distinguished from the Tier 0-2 project ladder.
+
+### Fixed
+- Installers crashed on Python 3.8 and 3.9 (`Path.write_text(newline=)`), and `plan.py` used a 3.9 method.
+- `ctx_search` on a missing file looked like a clean "no matches"; `ctx_batch` now returns exit codes; an unknown `ctx_purge` scope no longer purges the session.
+- `plan.py` and the todo tool ignored the first line of files saved with a byte-order mark; a damaged `evidence/index.json` printed a traceback; dependency cycles and unknown dependencies are now reported.
+- Foundry no longer cancels a merge you left unfinished.
+- Removed unused imports, a constant and a function.
+
+## [0.11.0] - 2026-12-05
+
+### Added
+- **`autonomous-critical-thinking` skill + `/rigor`** (49 skills = 5,150 / 5,200 chars, 26 commands). Risk tiers by consequences, intent brief, evidence ladder, checks that can fail, pre-action gate, fresh-context review, proved / not-proved report. Wired into `AGENTS.md`, all agents, and `subagent-driven-dev`.
+- **`plan.py` gates:** a backticked `accept:` pins the proof command; no-op commands are refused; `deps:` and `owns:` are enforced; `start --hypothesis/--force`; `done --proved/--not-proved/--override-reason`; `[T3]` tasks need two different passing checks; new `decide` command and `verify --strict`; `next` lists parallel-ready tasks.
+- **Installer:** `--harness opencode`, `--opencode-v1` (`-OpencodeV1`), and an install manifest (`horus-manifest.json`) so validation judges only Horus files.
+- **Foundry:** working `merge` and `auto` modes (local `git merge --no-ff`, never pushes).
+- `tests/test_gates.py`: behaviour tests for the fixes below.
+
+### Fixed
+- **Data loss:** installers could delete the user's own files in `.agents/` and global config folders. Installs now overlay, never delete, back up differing files to `horus-backup/`, and do not write through symlinks.
+- A project with its own `.agents/` or `.dsh/` folder no longer makes an OpenCode install print `VALIDATION FAILED`.
+- Installers no longer rewrite paths inside the user's own Markdown, and leave an invalid `mcp_config.json` untouched.
+- `plan.py done --run true` counted as proof, and so did exit-masking forms such as `pytest | tail`. A later failing run now withdraws the claim.
+- Context Mode: results leaked across projects, files past the first 50 were silently skipped, purge left data behind, "Lifetime" crashed on resume, and timeouts left grandchild processes running. The database migrates to schema v5 on first use.
+- Context Mode dashboard: stored XSS, broken pause toggle, state changes over GET, no Host/Origin checks.
+- Todo sidebar: no Host/Origin checks, stale writes overwrote newer files, delete could remove the wrong item.
+- Portfolio dashboard: in-progress tasks were hidden; proven tasks are now marked.
+- Foundry: ticket text is fenced as untrusted data, errors after claiming move the ticket to Blocked, and failures give a non-zero exit.
+- Read-only agents could still run code through Context Mode MCP tools.
+- `sync_upstream.py` could replace a short description with one over the 150-character cap.
+- Test suite skips cleanly without PyYAML.
+
+### Changed
+- Dashboard mutations require `POST` with `Content-Type: application/json`. Reverse proxies need `HORUS_DASHBOARD_ALLOWED_HOSTS`.
+- A task whose `accept:` is a single backticked command now rejects any other `--run`.
+
 ## [0.10.1] - 2026-12-01
 
 ### Changed — Merged `anti-slop-code` into Always-On 2-Lane `anti-ai-slop-writing` (48 Skills = 5,012 / 5,200 chars)
 - Consolidated `anti-slop-code` into `.opencode/skills/anti-ai-slop-writing/` as **Lane 2** (`references/anti-slop-code.md` + `scripts/check_code_slop.py`), removing the separate top-level `anti-slop-code` skill (**-1 skill, 188c headroom**, max `113c`).
 - Enabled **both** Lane 1 (human prose) and Lane 2 (minimal idiomatic code) **always-on** in `AGENTS.md` (§2, §5, §7) and `.opencode/agents/horus.md` (§0), automatically propagating into OpenCode, Antigravity (`.agents/rules/horus.md` `always_on` + `GEMINI.md`), and DeepSeek Harness (`AGENTS.md`).
 - Kept both `/humanize` (Lane 1 prose) and `/deslop` (Lane 2 code) workflows (25 commands total) and updated `c-engineer.md`, `web-engineer.md`, `ui-gui-engineer.md`, `validate_horus.py`, and `tests/test_horus.py` (55/55 tests passing).
-
-### Restored — Release Assets Dropped by the Rewrite
-- Reinstated `.github/workflows/ci.yml`, `CONTRIBUTING.md`, and `ruff.toml`, which the update deleted from the tree again.
-- Re-anchored every `.gitignore` runtime path to the repo root (`/task_plan.md`, `/findings.md`, `/progress.md`, `/evidence/`, `/.horus/`, `/graphify-out/`). Unanchored patterns match bundled skill files on case-insensitive filesystems.
-- Restored the `sys.stdout`/`sys.stderr` UTF-8 reconfigure guard in `scripts/horus_foundry.py` so `--help` survives a cp1252 console.
-- Re-applied the README CI badge, the pyyaml/ruff lines in Verify & Test, the corrected 55-test count, and the CONTRIBUTING/ci.yml/ruff.toml links.
 
 ## [0.10.0] - 2026-12-01
 

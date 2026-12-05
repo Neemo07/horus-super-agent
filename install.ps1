@@ -5,6 +5,7 @@ param(
   [ValidateSet("opencode", "antigravity", "dsh", "all")]
   [string]$Harness = "opencode",
   [switch]$ForceConfig,
+  [switch]$OpencodeV1,
   [switch]$ApplyDshProfiles
 )
 
@@ -26,6 +27,18 @@ function Copy-JsoncAsStrictJson {
   # Validate JSON before writing
   $null = $cleaned | ConvertFrom-Json
   [System.IO.File]::WriteAllText($DestPath, $cleaned + "`n", [System.Text.UTF8Encoding]::new($false))
+}
+
+function Backup-File {
+  param([string]$Path)
+  $dst = "$Path.bak"
+  $n = 1
+  while (Test-Path $dst) {
+    $dst = "$Path.bak$n"
+    $n++
+  }
+  Copy-Item $Path $dst
+  return $dst
 }
 
 function Invoke-HarnessAdapter {
@@ -52,16 +65,51 @@ if ($Harness -eq "opencode" -or $Harness -eq "all") {
     $Cfg  = $TargetDir
   }
 
-  foreach ($d in "agents", "skills", "commands", "context-mode", "dashboard") {
-    New-Item -ItemType Directory -Force -Path (Join-Path $Base $d) | Out-Null
-    Copy-Item -Recurse -Force (Join-Path $ScriptDir ".opencode/$d/*") (Join-Path $Base $d)
+  New-Item -ItemType Directory -Force -Path $Base, (Join-Path $Cfg "scripts") | Out-Null
+  $havePython = [bool](Get-Command python -ErrorAction SilentlyContinue)
+  if ($havePython) {
+    # Overlay copy: nothing is deleted, and any file that differs is backed up first.
+    $copyArgs = @(
+      (Join-Path $ScriptDir "scripts/install_harness.py"),
+      "--harness", "opencode", "--mode", $Mode, "--target-dir", $TargetDir
+    )
+    if ($OpencodeV1) { $copyArgs += "--opencode-v1" }
+    & python @copyArgs
+    if ($LASTEXITCODE -ne 0) { throw "OpenCode file install failed (exit $LASTEXITCODE)." }
+  } else {
+    if ($OpencodeV1 -or $Mode -eq "global") { throw "Python 3.8+ is required for global and -OpencodeV1 installs." }
+    # Without Python: snapshot whatever is already there, then overlay.
+    $stamp = Join-Path $Base ("horus-backup/" + (Get-Date -Format "yyyyMMdd-HHmmss") + "-$PID")
+    foreach ($d in "agents", "skills", "commands", "context-mode", "dashboard") {
+      $dir = Join-Path $Base $d
+      if (Test-Path $dir) {
+        New-Item -ItemType Directory -Force -Path $stamp | Out-Null
+        Copy-Item -Recurse $dir (Join-Path $stamp $d)
+        Write-Host "Backed up $dir to $(Join-Path $stamp $d)"
+      }
+      New-Item -ItemType Directory -Force -Path $dir | Out-Null
+      Copy-Item -Recurse -Force (Join-Path $ScriptDir ".opencode/$d/*") $dir
+    }
+    foreach ($s in "sync_upstream.py", "validate_horus.py", "migrate-opencode-db.py", "horus_foundry.py", "horus_todo.py", "install_harness.py") {
+      Copy-Item -Force (Join-Path $ScriptDir "scripts/$s") (Join-Path $Cfg "scripts/$s")
+    }
   }
 
-  foreach ($f in "AGENTS.md", "opencode.jsonc") {
+  $configSrc = if ($OpencodeV1) { "opencode.v1.json" } else { "opencode.jsonc" }
+  $ctxServer = if ($Mode -eq "global") { Join-Path $Base "context-mode/server.js" } else { "" }
+
+  foreach ($f in "AGENTS.md", $configSrc) {
     $destFile = Join-Path $Cfg $f
     $writeStrictJson = $false
 
-    if ($f -eq "opencode.jsonc" -and $Mode -eq "global") {
+    if ($f -eq "opencode.v1.json") {
+      $destFile = Join-Path $Cfg "opencode.json"
+      $writeStrictJson = $true
+      if (Test-Path (Join-Path $Cfg "opencode.jsonc")) {
+        Write-Host "Skipped $destFile (opencode.jsonc already exists; merge opencode.v1.json by hand)"
+        continue
+      }
+    } elseif ($f -eq "opencode.jsonc" -and $Mode -eq "global") {
       $existingJson = Join-Path $Cfg "opencode.json"
       if (Test-Path $existingJson) {
         Write-Host "Skipped $destFile (opencode.json already exists; add permissions manually)"
@@ -74,36 +122,41 @@ if ($Harness -eq "opencode" -or $Harness -eq "all") {
     $srcFile = Join-Path $ScriptDir $f
     if (Test-Path $destFile) {
       if ($ForceConfig) {
-        Copy-Item -Force $destFile "$destFile.bak"
+        $saved = Backup-File $destFile
         if ($writeStrictJson) {
-          Copy-JsoncAsStrictJson -SourcePath $srcFile -DestPath $destFile -ContextModeServerPath (Join-Path $Base "context-mode/server.js")
+          Copy-JsoncAsStrictJson -SourcePath $srcFile -DestPath $destFile -ContextModeServerPath $ctxServer
         } else {
           Copy-Item -Force $srcFile $destFile
         }
-        Write-Host "Updated $destFile (backup saved to $destFile.bak)"
+        Write-Host "Updated $destFile (backup saved to $saved)"
       } else {
         Write-Host "Kept existing $destFile (pass -ForceConfig to upgrade with .bak backup)"
+        $rulesVersion = [regex]::Match((Get-Content -TotalCount 1 (Join-Path $ScriptDir "AGENTS.md")), 'v([0-9.]+)\)').Groups[1].Value
+        $currentRules = "Horus Super Agent Harness Rules.*v" + [regex]::Escape($rulesVersion) + "\)"
+        if ($f -eq "AGENTS.md" -and -not (Select-String -Quiet -Pattern $currentRules $destFile)) {
+          if (Select-String -Quiet -SimpleMatch "Horus" $destFile) {
+            Write-Warning "$destFile is from an older Horus and lacks the always-on rules of this release. Copy the new AGENTS.md over it by hand. (-ForceConfig also does this, but replaces your other config files too, keeping .bak copies.)"
+          } else {
+            Write-Warning "$destFile is your own file and has no Horus rules, so the always-on behaviour is not active. Append the Horus AGENTS.md to it by hand."
+          }
+        }
       }
     } else {
       if ($writeStrictJson) {
-        Copy-JsoncAsStrictJson -SourcePath $srcFile -DestPath $destFile -ContextModeServerPath (Join-Path $Base "context-mode/server.js")
+        Copy-JsoncAsStrictJson -SourcePath $srcFile -DestPath $destFile -ContextModeServerPath $ctxServer
       } else {
         Copy-Item $srcFile $destFile
       }
     }
   }
 
-  New-Item -ItemType Directory -Force -Path (Join-Path $Cfg "scripts") | Out-Null
-  foreach ($s in "sync_upstream.py", "validate_horus.py", "migrate-opencode-db.py", "horus_foundry.py", "horus_todo.py", "install_harness.py") {
-    Copy-Item -Force (Join-Path $ScriptDir "scripts/$s") (Join-Path $Cfg "scripts/$s")
+  if ($Mode -eq "global" -and $havePython) {
+    python (Join-Path $ScriptDir "scripts/install_harness.py") --harness opencode-global --mode global --target-dir $Base
   }
-  if ($Mode -eq "global" -and (Get-Command python -ErrorAction SilentlyContinue)) {
-    python (Join-Path $Cfg "scripts/install_harness.py") --harness opencode-global --mode global --target-dir $Base
-  }
-  Write-Host "Installed Horus v0.10.1 ($Mode) to $Base"
+  Write-Host "Installed Horus v0.11.2 ($Mode) to $Base"
 
   if (Get-Command python -ErrorAction SilentlyContinue) {
-    python (Join-Path $Cfg "scripts/validate_horus.py")
+    python (Join-Path $Cfg "scripts/validate_horus.py") --harness opencode
   }
 }
 

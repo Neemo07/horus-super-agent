@@ -49,11 +49,11 @@ If `Custom per subagent` is chosen:
 ```
 
 ## 3. DAG Wave Scheduling & File-Ownership Locking
-1. **Ready Frontier:** Select `[ ]` tasks in `task_plan.md` whose `Depends On` tasks are proven `[x]`.
+1. **Ready Frontier:** Select `[ ]` tasks in `task_plan.md` whose `deps:` tasks are proven `[x]` (`plan.py next` lists the ones that can run in parallel).
 2. **Disjoint Write-Lock Check:**
    - Two writer tasks (`c-engineer`, `ui-gui-engineer`, `web-engineer`) run **in parallel in the same wave** ONLY if their `Owns Files` sets have **empty intersection**.
    - Overlapping writers serialize across waves. Read-only agents (`architect`, `re-analyst`, `reviewer`) run concurrently without write locks.
-3. **Start & Dispatch:** Run `plan.py start <id>` for each task, then launch all wave subagents concurrently.
+3. **Start & Dispatch:** Run `plan.py start <id>` for each task (`[T3]` needs `--hypothesis "..."`), then launch all wave subagents concurrently. Write `deps:` and `owns:` on the task line so `plan.py` enforces them; the matrix above only mirrors them.
 
 ## 4. Structured Dispatch Packet (Includes Reasoning Amplifier Fields)
 Never forward conversation history. Send ONLY this compact packet so even smaller/weaker worker models stay grounded:
@@ -66,14 +66,15 @@ INVARIANTS: <non-negotiable contracts, ABI/security/edge-case invariants from ST
 ACCEPTANCE_CRITERIA:
 - <binary check matching task_plan.md accept:>
 VERIFY_CMD: `<exact build + test command>`
+RISK_TIER: <T1 | T2 | T3 per autonomous-critical-thinking>
 RETRY_DEFECTS: <none, or exact reviewer BLOCKERS/MAJORS on retry>
 ```
 
 ## 5. Two-Stage Review Gate + Mechanical `plan.py done` Closure
 When a worker returns its **Result Envelope**:
 - `STATUS: NEEDS_DECISION` / `BLOCKED` → turn `DECISION_OPTIONS` directly into a **`question` tool** poll (labels ≤ 30 chars, recommended first, `custom: true`).
-- `STATUS: DONE` → dispatch `reviewer` (read-only) with the Dispatch Packet + Worker Envelope.
-  - **`VERDICT: PASS`** → Run `plan.py done <id> --run "<verify_cmd>"` (or `--file <path>`). Only exit code 0 flips `[x]` and records proof in `evidence/`. Append `NEW_INVARIANTS` to `findings.md` / `.horus/STATE.md`.
+- `STATUS: DONE` → dispatch `reviewer` (read-only) with the Dispatch Packet + Worker Envelope. For `[T3]`, send the Dispatch Packet, changed paths and verify commands, and leave out the worker's summary so it cannot anchor the review.
+  - **`VERDICT: PASS`** → Run `plan.py done <id> --run "<verify_cmd>" --proved "..." --not-proved "..."` (or `--file <path>`), carrying the worker's `NOT_PROVED` forward. Only a passing check records proof in `evidence/`; a `[T3]` task also needs a second, different check. Append `NEW_INVARIANTS` to `findings.md` / `.horus/STATE.md`.
   - **`VERDICT: FAIL`** (or `plan.py done` fails) → **Escalating Smart Retry (max 3 attempts):**
     - **Retry 1:** Re-dispatch worker with ONLY `BLOCKERS` & `MAJORS` (`file:line`).
     - **Retry 2:** Refresh Graphify slice + attach exact failing stderr / `evidence/<id>-NNN.log` + require 2 competing hypotheses before editing + re-dispatch.

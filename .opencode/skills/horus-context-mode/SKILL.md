@@ -43,6 +43,8 @@ metadata:
 ## 4. Behavioral Rules
 - **Zero raw log dumps:** Never run unbounded `cat`, `Get-Content`, `type`, unpaged `git log`, or raw `curl`/`wget` to stdout on large files. Pipe to `head`/`Select-Object -First` or route through `ctx_execute` / `ctx_search`.
 - **Tail-first logs:** Always pass `"reverse": true` to `ctx_search` when diagnosing chronological logs or crash traces.
+- **Per-worktree scope:** Indexed sources and searches stay inside the current worktree unless the scope is `all`.
+- **Read-only agents** (`architect`, `reviewer`, `re-analyst`) are denied `ctx_execute`, `ctx_batch` and `ctx_purge`.
 - **Standalone dashboard (optional):** Inspect live token savings and indexed chunks at `http://127.0.0.1:4177` by running:
   ```bash
   node .opencode/context-mode/dashboard/server.mjs

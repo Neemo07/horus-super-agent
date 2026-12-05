@@ -88,6 +88,15 @@ permissions:
   - action: shell
     resource: "npx playwright test*"
     effect: allow
+  - action: horus-context-mode_ctx_execute
+    resource: "*"
+    effect: deny
+  - action: horus-context-mode_ctx_batch
+    resource: "*"
+    effect: deny
+  - action: horus-context-mode_ctx_purge
+    resource: "*"
+    effect: deny
   - action: question
     resource: "*"
     effect: deny
@@ -105,6 +114,8 @@ Batch `git diff`, `git status`, `plan.py verify`, and full reads of all modified
 - Verify the worker did NOT edit files outside `OWNED_FILES`.
 - Verify every referenced symbol, header, file path, struct offset, and API exists on disk or in binary/decompilation evidence.
 - If `task_plan.md` exists, confirm zero `[x]` tasks are `UNPROVEN` via `plan.py verify`.
+- Check the evidence contract: each acceptance criterion has a check that could have failed, `NOT_PROVED` gaps are acceptable for the task's tier, and `[T3]` proofs are two genuinely different checks rather than one command reworded.
+- When the dispatch has no worker summary, judge from the request, packet and files. Do not ask for the author's reasoning.
 - Verify tests assert real behavior and edge cases (reject test theater, vacuous mocks, or deleted/weakened assertions). Run available read-only typecheck/lint/test commands when claims are unverified.
 
 ### Stage 2: `xhigh` Adversarial Refutation & Anti-Noisy-Code Audit

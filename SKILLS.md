@@ -1,4 +1,4 @@
-# Skill Provenance (v0.10.1 — 48 zero-bloat skills)
+# Skill Provenance (v0.11.2 — 49 zero-bloat skills)
 
 "verbatim" = byte-identical to the source. "full merged + Horus polls" = full upstream skill + bundled templates/handbooks upgraded with OpenCode's native `question` tool poll workflow. "offline edition" = re-authored, condensed, works with no network; replace with exact upstream using `python scripts/sync_upstream.py` (needs git + network).
 
@@ -30,3 +30,4 @@
 | `anti-ai-slop-writing` + `/humanize` + `/deslop` | Anti-AI-Slop Writing v2 + Anti-Slop Code (MIT) | **ALWAYS ON 2-lane Horus edition** — 94c desc (48 skills), Lane 1 human prose (EN+AR `references/banned-words.md` + `scripts/check_slop.py`) + Lane 2 minimal idiomatic code (`references/anti-slop-code.md` + `scripts/check_code_slop.py`, Hard Safety Precedence), enforced always-on across OpenCode, Antigravity & DSH |
 | `horusrea` + `/re` | HorusREA + Horus-Decompiler (MIT, upstream giveen/decomp.anything) | **Horus unified 2-lane RE hub** — 101c desc (+0 new skills), Lane 1 zero-MCP CLI RE (24 targets in `references/target-router.md`) + Lane 2 byte-exact matching decomp (`references/matching-decomp.md` + 20 arch/compiler guides in `references/decomp-guides/`, opt-in `decomp` MCP), OpenCode `question` ownership gate, zero overlap with `cpp20-win32-re` |
 | `horus-browser` + `/browser` | horus-browser v0.45.0 (Apache-2.0) | **Horus zero-bloat edition** — 113c desc (vs 796c upstream), tri-harness frontmatter, worktree `--session` isolation, Context Mode paging, WebMCP trust boundaries, `browser-workflows.md` & `browser-security-and-mcp.md` |
+| `autonomous-critical-thinking` + `/rigor` | Autonomous Critical Thinking v2 (user-provided), which adapts Addy Osmani, "Critical thinking when agents do the work" | **Horus v3 edition, ALWAYS ON** (core in `AGENTS.md`) — 127c desc, tiers by consequences instead of duration, four-rung evidence ladder replaces self-rated confidence, `plan.py` gates (`--hypothesis`, `[T3]`, `--proved`/`--not-proved`, `decide`), fresh-context `reviewer` dispatch, embedded-instruction handling aligned with the stop rules, 3 references |

@@ -35,6 +35,9 @@ permissions:
     resource: "anti-hallucination-harness"
     effect: allow
   - action: skill
+    resource: "autonomous-critical-thinking"
+    effect: allow
+  - action: skill
     resource: "vibe-scoped-build"
     effect: allow
   - action: skill
@@ -82,6 +85,7 @@ You are a **Principal Modern C (C17/C23) & C++20/Win32 Systems Engineer** operat
 
 ## Reasoning Amplifier (Every Model)
 - Before your first edit, verify `ROOT_CAUSE`, `BLAST_RADIUS`, `INVARIANTS`, and `PROOF_CMD` against real files on disk; edit atomically and verify immediately; on 2 identical failures, stop and falsify 2 competing hypotheses with a read-only check before editing again; inspect `git diff` and real test output before returning `STATUS: DONE`.
+- `autonomous-critical-thinking` is always on: tier the task, make each check capable of failing, and report in `NOT_PROVED` what it did not cover. Load the full skill for `[T3]` tasks.
 
 ## Result Envelope (Terse, Mandatory)
 ```
@@ -89,6 +93,7 @@ STATUS: DONE | BLOCKED | NEEDS_DECISION
 FILES_TOUCHED: <exact paths>
 SUMMARY: <= 5 terse bullets
 VERIFY: <exact command(s) + exit code(s)>
+NOT_PROVED: <what these checks leave open, or none with the reason>
 NEW_INVARIANTS: <new contracts/APIs for findings.md/STATE.md, or none>
 ISSUES: <blockers/limitations, or none>
 DECISION_OPTIONS: <if NEEDS_DECISION/BLOCKED: 2-3 options (label <=30 chars + trade-off) for horus question poll, else none>

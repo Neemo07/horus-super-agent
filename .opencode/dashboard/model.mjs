@@ -50,7 +50,7 @@ export function parseHorusPlan(mdText, stateJson = null) {
   }
   const tasks = [];
   const seen = new Set();
-  const re = /^\s*-\s*\[( |\/|x|X|!)\]\s+([A-Za-z0-9_.-]+)\s+(.+)$/;
+  const re = /^\s*-\s*\[( |\/|~|x|X|!)\]\s+([A-Za-z0-9_.-]+)\s+(.+)$/;
   for (const line of mdText.split(/\r?\n/)) {
     const m = line.match(re);
     if (!m) continue;
@@ -58,12 +58,14 @@ export function parseHorusPlan(mdText, stateJson = null) {
     const key = id(rawId);
     if (!key || seen.has(key)) continue;
     seen.add(key);
-    let st = box === 'x' || box === 'X' ? 'done' : box === '/' ? 'in-progress' : box === '!' ? 'blocked' : 'pending';
-    const titlePart = rest.split('|')[0].trim();
-    const depMatch = rest.match(/depends?\s*:\s*([A-Za-z0-9_., -]+)/i);
+    let st = box === 'x' || box === 'X' ? 'done' : box === '/' || box === '~' ? 'in-progress' : box === '!' ? 'blocked' : 'pending';
+    const titlePart = rest.split(/\s+\|\s*(?:accept|deps|owns):/)[0].trim();
+    const depMatch = rest.match(/\b(?:deps|depends?)\s*:\s*([A-Za-z0-9_., -]+)/i);
     const deps = depMatch ? depMatch[1].split(/[,\s]+/).map(id).filter(Boolean) : [];
     const proof = stateTasks[key];
-    const badge = st === 'done' ? (proof?.evidence?.length ? ' [PROVEN]' : ' [UNPROVEN]') : '';
+    // Proof counts only if plan.py judged this exact task line proven.
+    const proven = proof?.proven === true && proof.line === rest.trim();
+    const badge = st === 'done' ? (proven ? ' [PROVEN]' : ' [UNPROVEN]') : '';
     tasks.push({
       id: key,
       title: label(titlePart + badge) || 'Untitled task',
@@ -136,7 +138,8 @@ export function readProject(p) {
     }
     const planText = safeReadScoped(root, ['task_plan.md']);
     if (planText !== null) {
-      const stateText = safeReadScoped(root, ['.horus', 'plan_state.json']);
+      let stateText = null;
+      try { stateText = safeReadScoped(root, ['evidence', 'state.json']); } catch {}
       const tasks = parseHorusPlan(planText, stateText);
       if (tasks.length > 0) return { state: 'ready', source: 'horus-plan', tasks };
     }

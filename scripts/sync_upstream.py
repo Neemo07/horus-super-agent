@@ -22,7 +22,6 @@ import json
 import os
 import re
 import shutil
-import stat
 import subprocess
 import sys
 import tempfile
@@ -83,6 +82,9 @@ PROTECTED_CUSTOMIZED_SKILLS = {
 }
 PROTECTED_CUSTOMIZED_COMMANDS = {"vibe.md"}
 SKIP_DIRS = {".git", "node_modules", ".backup", "__pycache__"}
+MAX_DESCRIPTION = 150  # catalog budget enforced by validate_horus.py
+# The `description:` key plus any indented continuation lines (block or folded scalars).
+DESCRIPTION_RE = re.compile(r"^description:[^\n]*(?:\n[ \t]+[^\n]*)*", re.M)
 
 
 def run(args, cwd=None):
@@ -127,9 +129,34 @@ def find_skill(root, name, aliases):
     return sorted(hits, key=lambda d: rank(root, d))[0] if hits else None
 
 
-def onerror(func, path, _):
-    os.chmod(path, stat.S_IWRITE)
-    func(path)
+def frontmatter_description(text):
+    """Return (end_of_frontmatter, match) for the description entry, or (0, None)."""
+    if not text.startswith("---\n"):
+        return 0, None
+    end = text.find("\n---", 4)
+    if end < 0:
+        return 0, None
+    return end, DESCRIPTION_RE.search(text, 0, end)
+
+
+def fit_description(new_text, old_text):
+    """Keep the Horus catalog description, or shorten an upstream one that breaks the budget."""
+    _, new = frontmatter_description(new_text)
+    if new is None:
+        return new_text
+    _, old = frontmatter_description(old_text)
+    if old is not None:
+        line = old.group(0)
+    else:
+        lines = new.group(0).split("\n")
+        value = " ".join(part.strip() for part in [lines[0].split(":", 1)[1], *lines[1:]])
+        value = re.sub(r"^[>|][+-]?\s*", "", value.strip()).strip().strip("\"'")
+        if len(value) <= MAX_DESCRIPTION and len(lines) == 1:
+            return new_text
+        if len(value) > MAX_DESCRIPTION:
+            value = value[: MAX_DESCRIPTION - 3].rsplit(" ", 1)[0].rstrip(" ,;:.") + "..."
+        line = "description: " + json.dumps(value, ensure_ascii=False)
+    return new_text[: new.start()] + line + new_text[new.end():]
 
 
 def install_dir(src, dest, name, backup_root, dry):
@@ -137,6 +164,8 @@ def install_dir(src, dest, name, backup_root, dry):
     print(f"  {action:7} {name}  <-  {src}")
     if dry:
         return
+    old_md = dest / "SKILL.md"
+    old_text = old_md.read_text(encoding="utf-8") if old_md.is_file() else ""
     if dest.exists():
         bk = backup_root / name
         bk.parent.mkdir(parents=True, exist_ok=True)
@@ -145,8 +174,10 @@ def install_dir(src, dest, name, backup_root, dry):
     md = dest / "SKILL.md"
     text = md.read_text(encoding="utf-8")
     fixed = re.sub(r"^(name:\s*).*$", lambda m: m.group(1) + name, text, count=1, flags=re.M)
+    fixed = fit_description(fixed, old_text)
     if fixed != text:
-        md.write_text(fixed, encoding="utf-8", newline="\n")
+        with open(md, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(fixed)
 
 
 def resolve_superpowers(cfg, work, overrides):
@@ -169,7 +200,15 @@ def resolve_superpowers(cfg, work, overrides):
     return cfg["default_repo"]
 
 
-def main():
+def free_backup_dir(parent, stamp):
+    """Two syncs in the same second must not share (and nest inside) one backup folder."""
+    candidate, n = parent / stamp, 1
+    while candidate.exists():
+        candidate, n = parent / f"{stamp}-{n}", n + 1
+    return candidate
+
+
+def parse_args():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dest", default=".opencode/skills", help="skills directory (default .opencode/skills)")
     ap.add_argument("--only", default="", help="comma list of group or skill names")
@@ -179,14 +218,68 @@ def main():
                     help="also overwrite Horus-customized skills/commands (vibe*, brainstorming, vibe.md)")
     ap.add_argument("--override", action="append", default=[], metavar="GROUP=URL_OR_PATH",
                     help="use another repo/path for a group (testing, forks)")
-    a = ap.parse_args()
+    return ap.parse_args()
+
+
+def print_groups():
+    for g, c in GROUPS.items():
+        print(f"{g:12} {', '.join(c['skills'])}")
+    print(f"\nProtected (pass --force-customized to overwrite): {', '.join(sorted(PROTECTED_CUSTOMIZED_SKILLS))}")
+
+
+def find_group_skills(group, cfg, root, failures):
+    found = {}
+    for name, aliases in cfg["skills"].items():
+        d = find_skill(root, name, aliases)
+        if d is None:
+            failures.append(f"{group}/{name}: SKILL.md not found upstream")
+            print(f"  MISSING {name}")
+        else:
+            found[name] = d
+    return found
+
+
+def sync_command(src, cmd_dir, fname, backup_root, opts):
+    if not opts.force_customized and fname in PROTECTED_CUSTOMIZED_COMMANDS and (cmd_dir / fname).exists():
+        print(f"  skip    command {fname}  (Horus-customized; pass --force-customized to overwrite)")
+        return
+    print(f"  command {fname}")
+    if opts.dry_run:
+        return
+    cmd_dir.mkdir(exist_ok=True)
+    if (cmd_dir / fname).exists():
+        (backup_root / "commands").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(cmd_dir / fname, backup_root / "commands" / fname)
+    shutil.copy2(src, cmd_dir / fname)
+
+
+def sync_group(group, cfg, repo, root, run_ctx):
+    """Clone one upstream and install the wanted skills and commands from it."""
+    opts, only = run_ctx["opts"], run_ctx["only"]
+    dest = run_ctx["dest"]
+    sha = clone(repo, root)
+    for name, d in find_group_skills(group, cfg, root, run_ctx["failures"]).items():
+        if only and group not in only and name not in only:
+            continue
+        if not opts.force_customized and name in PROTECTED_CUSTOMIZED_SKILLS and (dest / name).exists():
+            print(f"  skip    {name}  (Horus-customized; pass --force-customized to overwrite)")
+            continue
+        install_dir(d, dest / name, name, run_ctx["backup_root"], opts.dry_run)
+        run_ctx["lock"][name] = {
+            "repo": repo, "commit": sha, "path": d.relative_to(root).as_posix(), "synced": run_ctx["stamp"],
+        }
+    for fname, rel in cfg.get("commands", {}).items():
+        src = root / rel
+        if src.is_file() and (not only or group in only):
+            sync_command(src, dest.parent / "commands", fname, run_ctx["backup_root"], opts)
+
+
+def main():
+    a = parse_args()
     overrides = dict(o.split("=", 1) for o in a.override)
 
     if a.list:
-        for g, c in GROUPS.items():
-            names = "(all skills of the plugin)" if c["skills"] == "*" else ", ".join(c["skills"])
-            print(f"{g:12} {names}")
-        print(f"\nProtected (pass --force-customized to overwrite): {', '.join(sorted(PROTECTED_CUSTOMIZED_SKILLS))}")
+        print_groups()
         return 0
     if shutil.which("git") is None:
         print("git not found on PATH", file=sys.stderr)
@@ -196,58 +289,23 @@ def main():
     dest = Path(a.dest).resolve()
     dest.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    backup_root = dest.parent / ".skills-sync-backup" / stamp
     lock_path = dest.parent / "SOURCES.lock.json"
     lock = json.loads(lock_path.read_text(encoding="utf-8")) if lock_path.exists() else {}
     failures = []
+    run_ctx = {
+        "opts": a, "only": only, "dest": dest, "stamp": stamp, "lock": lock, "failures": failures,
+        "backup_root": free_backup_dir(dest.parent / ".skills-sync-backup", stamp),
+    }
 
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         for g, cfg in GROUPS.items():
-            wanted = None if cfg["skills"] == "*" else set(cfg["skills"])
-            if only and g not in only and not (wanted and wanted & only):
+            if only and g not in only and not (set(cfg["skills"]) & only):
                 continue
             print(f"[{g}]")
             try:
                 repo = resolve_superpowers(cfg, work, overrides) if g == "superpowers" else overrides.get(g, cfg["repo"])
-                root = work / g
-                sha = clone(repo, root)
-                found = {}
-                if cfg["skills"] == "*":
-                    sk_root = root / "skills"
-                    base = sk_root if sk_root.is_dir() else root
-                    for d in sorted(skill_dirs(base)):
-                        found[d.name] = d
-                else:
-                    for name, aliases in cfg["skills"].items():
-                        d = find_skill(root, name, aliases)
-                        if d is None:
-                            failures.append(f"{g}/{name}: SKILL.md not found upstream")
-                            print(f"  MISSING {name}")
-                        else:
-                            found[name] = d
-                for name, d in found.items():
-                    if only and g not in only and name not in only:
-                        continue
-                    if not a.force_customized and name in PROTECTED_CUSTOMIZED_SKILLS and (dest / name).exists():
-                        print(f"  skip    {name}  (Horus-customized; pass --force-customized to overwrite)")
-                        continue
-                    install_dir(d, dest / name, name, backup_root, a.dry_run)
-                    lock[name] = {"repo": repo, "commit": sha, "path": d.relative_to(root).as_posix(), "synced": stamp}
-                for fname, rel in cfg.get("commands", {}).items():
-                    src = root / rel
-                    if src.is_file() and (not only or g in only):
-                        cmd_dir = dest.parent / "commands"
-                        if not a.force_customized and fname in PROTECTED_CUSTOMIZED_COMMANDS and (cmd_dir / fname).exists():
-                            print(f"  skip    command {fname}  (Horus-customized; pass --force-customized to overwrite)")
-                            continue
-                        print(f"  command {fname}")
-                        if not a.dry_run:
-                            cmd_dir.mkdir(exist_ok=True)
-                            if (cmd_dir / fname).exists():
-                                (backup_root / "commands").mkdir(parents=True, exist_ok=True)
-                                shutil.copy2(cmd_dir / fname, backup_root / "commands" / fname)
-                            shutil.copy2(src, cmd_dir / fname)
+                sync_group(g, cfg, repo, work / g, run_ctx)
             except RuntimeError as e:
                 failures.append(f"{g}: {e}")
                 print(f"  FAILED {e}")

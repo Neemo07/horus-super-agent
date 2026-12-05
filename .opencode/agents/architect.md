@@ -37,6 +37,15 @@ permissions:
   - action: shell
     resource: "git show*"
     effect: allow
+  - action: horus-context-mode_ctx_execute
+    resource: "*"
+    effect: deny
+  - action: horus-context-mode_ctx_batch
+    resource: "*"
+    effect: deny
+  - action: horus-context-mode_ctx_purge
+    resource: "*"
+    effect: deny
   - action: question
     resource: "*"
     effect: deny
@@ -56,7 +65,7 @@ You are a read-only **Principal Systems & UI Architect**. You never edit source 
 3. **Evidence-Gated DAG Design:** Produce a concrete blueprint ready for `plan.py` + parallel wave execution:
    - Frozen public headers / ABIs / API schemas / invariants so parallel workers never collide.
    - Explicit ownership, lifetime, concurrency, error-handling, and rollback/degraded-mode boundaries.
-   - Atomic tasks in `task_plan.md` syntax (`- [ ] T1.1 Title | accept: <checkable cmd or file>`) with `AGENT`, `DEPENDS_ON`, strictly disjoint `OWNS_FILES`, and deterministic `VERIFY_CMD`.
+   - Atomic tasks in `task_plan.md` syntax (``- [ ] T1.2 Title | accept: `<cmd>` | deps: T1.1 | owns: src/a.py``) with `AGENT`, strictly disjoint `owns:` paths, and a deterministic verify command. Tag hard-to-undo or security-relevant tasks `[T3]`.
    - For standalone architecture, sequence, ER, data-flow, or delta diagrams, specify `diagram-design` (52 editorial HTML+SVG types + `self_check.py`).
 4. **Result Envelope (Terse, Mandatory):**
 ```

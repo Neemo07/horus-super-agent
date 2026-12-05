@@ -5,6 +5,7 @@ MODE="${1:-project}"
 TARGET_DIR=""
 FORCE_CONFIG=0
 APPLY_DSH_PROFILES=0
+OPENCODE_V1=0
 HARNESS="opencode"
 
 shift || true
@@ -12,6 +13,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --force-config) FORCE_CONFIG=1 ;;
     --apply-dsh-profiles) APPLY_DSH_PROFILES=1 ;;
+    --opencode-v1) OPENCODE_V1=1 ;;
     --harness)
       shift
       HARNESS="${1:-opencode}"
@@ -69,7 +71,18 @@ run_harness_adapter() {
     --harness "$adapter" \
     --mode "$MODE" \
     --target-dir "$TARGET_DIR" \
-    "${extra[@]}"
+    ${extra[@]+"${extra[@]}"}   # bash 3.2 + `set -u` rejects a bare empty array
+}
+
+# Copy a config file aside without overwriting an earlier backup.
+backup_file() {
+  local src="$1" dst="$1.bak" n=1
+  while [[ -e "$dst" ]]; do
+    dst="$src.bak$n"
+    n=$((n + 1))
+  done
+  cp "$src" "$dst"
+  echo "$dst"
 }
 
 if [[ "$HARNESS" == "opencode" || "$HARNESS" == "all" ]]; then
@@ -81,18 +94,58 @@ if [[ "$HARNESS" == "opencode" || "$HARNESS" == "all" ]]; then
     CFG="$TARGET_DIR"
   fi
 
-  mkdir -p "$BASE/agents" "$BASE/skills" "$BASE/commands" "$BASE/context-mode" "$BASE/dashboard" "$CFG/scripts"
-  cp -r "$SCRIPT_DIR/.opencode/agents/." "$BASE/agents/"
-  cp -r "$SCRIPT_DIR/.opencode/skills/." "$BASE/skills/"
-  cp -r "$SCRIPT_DIR/.opencode/commands/." "$BASE/commands/"
-  cp -r "$SCRIPT_DIR/.opencode/context-mode/." "$BASE/context-mode/"
-  cp -r "$SCRIPT_DIR/.opencode/dashboard/." "$BASE/dashboard/"
+  mkdir -p "$BASE" "$CFG/scripts"
+  if command -v python3 >/dev/null 2>&1; then
+    v1_args=()
+    if [[ "$OPENCODE_V1" -eq 1 ]]; then
+      v1_args+=(--opencode-v1)
+    fi
+    # Overlay copy: nothing is deleted, and any file that differs is backed up first.
+    python3 "$SCRIPT_DIR/scripts/install_harness.py" --harness opencode --mode "$MODE" \
+      --target-dir "$TARGET_DIR" ${v1_args[@]+"${v1_args[@]}"}
+  else
+    if [[ "$OPENCODE_V1" -eq 1 || "$MODE" == "global" ]]; then
+      echo "Python 3.8+ is required for global and --opencode-v1 installs." >&2
+      exit 1
+    fi
+    # Without Python: snapshot whatever is already there, then overlay.
+    STAMP="$BASE/horus-backup/$(date +%Y%m%d-%H%M%S)-$$"
+    for d in agents skills commands context-mode dashboard; do
+      if [[ -d "$BASE/$d" ]]; then
+        mkdir -p "$STAMP"
+        cp -R "$BASE/$d" "$STAMP/$d"
+        echo "Backed up $BASE/$d to $STAMP/$d"
+      fi
+      mkdir -p "$BASE/$d"
+      cp -R "$SCRIPT_DIR/.opencode/$d/." "$BASE/$d/"
+    done
+    for s in sync_upstream.py validate_horus.py migrate-opencode-db.py horus_foundry.py horus_todo.py install_harness.py; do
+      cp "$SCRIPT_DIR/scripts/$s" "$CFG/scripts/$s"
+    done
+  fi
 
-  for f in AGENTS.md opencode.jsonc; do
+  CTX_SERVER=""
+  if [[ "$MODE" == "global" ]]; then
+    CTX_SERVER="$BASE/context-mode/server.js"
+  fi
+
+  CONFIG_SRC="opencode.jsonc"
+  if [[ "$OPENCODE_V1" -eq 1 ]]; then
+    CONFIG_SRC="opencode.v1.json"
+  fi
+
+  for f in AGENTS.md "$CONFIG_SRC"; do
     dest="$CFG/$f"
     write_strict_json=0
 
-    if [[ "$f" == "opencode.jsonc" && "$MODE" == "global" ]]; then
+    if [[ "$f" == "opencode.v1.json" ]]; then
+      dest="$CFG/opencode.json"
+      write_strict_json=1
+      if [[ -f "$CFG/opencode.jsonc" ]]; then
+        echo "Skipped $dest (opencode.jsonc already exists; merge opencode.v1.json by hand)"
+        continue
+      fi
+    elif [[ "$f" == "opencode.jsonc" && "$MODE" == "global" ]]; then
       if [[ -f "$CFG/opencode.json" ]]; then
         echo "Skipped $dest (opencode.json already exists; add permissions manually)"
         continue
@@ -103,35 +156,40 @@ if [[ "$HARNESS" == "opencode" || "$HARNESS" == "all" ]]; then
 
     if [[ -f "$dest" ]]; then
       if [[ "$FORCE_CONFIG" -eq 1 ]]; then
-        cp "$dest" "$dest.bak"
+        saved="$(backup_file "$dest")"
         if [[ "$write_strict_json" -eq 1 ]]; then
-          copy_jsonc_as_strict_json "$SCRIPT_DIR/$f" "$dest" "$BASE/context-mode/server.js"
+          copy_jsonc_as_strict_json "$SCRIPT_DIR/$f" "$dest" "$CTX_SERVER"
         else
           cp "$SCRIPT_DIR/$f" "$dest"
         fi
-        echo "Updated $dest (backup saved to $dest.bak)"
+        echo "Updated $dest (backup saved to $saved)"
       else
         echo "Kept existing $dest (pass --force-config to upgrade with .bak backup)"
+        rules_version="$(sed -n '1s/.*v\([0-9][0-9.]*\)).*/\1/p' "$SCRIPT_DIR/AGENTS.md")"
+        if [[ "$f" == "AGENTS.md" ]] && ! grep -q "Horus Super Agent Harness Rules.*v${rules_version//./\\.})" "$dest"; then
+          if grep -q "Horus" "$dest"; then
+            echo "WARNING: $dest is from an older Horus and lacks the always-on rules of this release. Copy the new AGENTS.md over it by hand. (--force-config also does this, but replaces your other config files too, keeping .bak copies.)"
+          else
+            echo "WARNING: $dest is your own file and has no Horus rules, so the always-on behaviour is not active. Append the Horus AGENTS.md to it by hand."
+          fi
+        fi
       fi
     else
       if [[ "$write_strict_json" -eq 1 ]]; then
-        copy_jsonc_as_strict_json "$SCRIPT_DIR/$f" "$dest" "$BASE/context-mode/server.js"
+        copy_jsonc_as_strict_json "$SCRIPT_DIR/$f" "$dest" "$CTX_SERVER"
       else
         cp "$SCRIPT_DIR/$f" "$dest"
       fi
     fi
   done
 
-  for s in sync_upstream.py validate_horus.py migrate-opencode-db.py horus_foundry.py horus_todo.py install_harness.py; do
-    cp "$SCRIPT_DIR/scripts/$s" "$CFG/scripts/$s"
-  done
   if [[ "$MODE" == "global" ]] && command -v python3 >/dev/null 2>&1; then
-    python3 "$CFG/scripts/install_harness.py" --harness opencode-global --mode global --target-dir "$BASE"
+    python3 "$SCRIPT_DIR/scripts/install_harness.py" --harness opencode-global --mode global --target-dir "$BASE"
   fi
-  echo "Installed Horus v0.10.1 ($MODE) to $BASE"
+  echo "Installed Horus v0.11.2 ($MODE) to $BASE"
 
   if command -v python3 >/dev/null 2>&1; then
-    python3 "$CFG/scripts/validate_horus.py" || true
+    python3 "$CFG/scripts/validate_horus.py" --harness opencode || true
   fi
 fi
 
