@@ -584,7 +584,7 @@ class TestPlanPy(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("- [~] T1.1", (self.work / "task_plan.md").read_text(encoding="utf-8"))
 
-        r = run_py(PLAN_PY, "--dir", str(self.work), "done", "T1.1", "--run", f"{sys.executable} -c \"print('ok')\"")
+        r = run_py(PLAN_PY, "--dir", str(self.work), "done", "T1.1", "--run", f'"{sys.executable}" -c "print(\'ok\')"')
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("- [x] T1.1", (self.work / "task_plan.md").read_text(encoding="utf-8"))
 

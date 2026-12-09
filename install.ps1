@@ -6,7 +6,9 @@ param(
   [string]$Harness = "opencode",
   [switch]$ForceConfig,
   [switch]$OpencodeV1,
-  [switch]$ApplyDshProfiles
+  [switch]$ApplyDshProfiles,
+  [ValidateSet("full", "minimal", "web", "systems")]
+  [string]$Profile = "full"
 )
 
 $ErrorActionPreference = "Stop"
@@ -48,7 +50,8 @@ function Invoke-HarnessAdapter {
     (Join-Path $ScriptDir "scripts/install_harness.py"),
     "--harness", $AdapterName,
     "--mode", $Mode,
-    "--target-dir", $TargetDir
+    "--target-dir", $TargetDir,
+    "--profile", $Profile
   )
   if ($ForceConfig) { $argsList += "--force-config" }
   if ($ApplyDshProfiles) { $argsList += "--apply-dsh-profiles" }
@@ -71,13 +74,14 @@ if ($Harness -eq "opencode" -or $Harness -eq "all") {
     # Overlay copy: nothing is deleted, and any file that differs is backed up first.
     $copyArgs = @(
       (Join-Path $ScriptDir "scripts/install_harness.py"),
-      "--harness", "opencode", "--mode", $Mode, "--target-dir", $TargetDir
+      "--harness", "opencode", "--mode", $Mode, "--target-dir", $TargetDir,
+      "--profile", $Profile
     )
     if ($OpencodeV1) { $copyArgs += "--opencode-v1" }
     & python @copyArgs
     if ($LASTEXITCODE -ne 0) { throw "OpenCode file install failed (exit $LASTEXITCODE)." }
   } else {
-    if ($OpencodeV1 -or $Mode -eq "global") { throw "Python 3.8+ is required for global and -OpencodeV1 installs." }
+    if ($OpencodeV1 -or $Mode -eq "global" -or $Profile -ne "full") { throw "Python 3.8+ is required for global, -OpencodeV1, and non-full -Profile installs (profile filtering needs the Python copier)." }
     # Without Python: snapshot whatever is already there, then overlay.
     $stamp = Join-Path $Base ("horus-backup/" + (Get-Date -Format "yyyyMMdd-HHmmss") + "-$PID")
     foreach ($d in "agents", "skills", "commands", "context-mode", "dashboard") {
@@ -90,7 +94,7 @@ if ($Harness -eq "opencode" -or $Harness -eq "all") {
       New-Item -ItemType Directory -Force -Path $dir | Out-Null
       Copy-Item -Recurse -Force (Join-Path $ScriptDir ".opencode/$d/*") $dir
     }
-    foreach ($s in "sync_upstream.py", "validate_horus.py", "migrate-opencode-db.py", "horus_foundry.py", "horus_todo.py", "install_harness.py") {
+    foreach ($s in "sync_upstream.py", "validate_horus.py", "migrate-opencode-db.py", "horus_foundry.py", "horus_todo.py", "install_harness.py", "doctor.py", "gen_skills_index.py", "benchmark_catalog.py", "bump_version.py") {
       Copy-Item -Force (Join-Path $ScriptDir "scripts/$s") (Join-Path $Cfg "scripts/$s")
     }
   }
