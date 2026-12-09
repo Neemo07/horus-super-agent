@@ -21,6 +21,9 @@ SCRIPTS = ROOT / "scripts"
 def load(name: str, path: Path):
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
+    # Register before exec: modules containing @dataclass (doctor.py) look up
+    # sys.modules[cls.__module__].__dict__ during class creation.
+    sys.modules[name] = module
     spec.loader.exec_module(module)
     return module
 
