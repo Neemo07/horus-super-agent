@@ -9,7 +9,7 @@
 Specs before code · File-locked parallel subagents · Mechanical proof-gated task closure · 4-layer zero-overlap memory · Zero catalog bloat.
 
 [![CI](https://github.com/Neemo07/horus-super-agent/actions/workflows/ci.yml/badge.svg)](.github/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-0.11.2-00d4aa?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/github/v/release/Neemo07/horus-super-agent?style=flat-square)](https://github.com/Neemo07/horus-super-agent/releases)
 [![Harnesses](https://img.shields.io/badge/Harnesses-OpenCode%20%7C%20Antigravity%20%7C%20DSH-6e56cf?style=flat-square)](#standalone-global-install-recommended--works-for-every-app)
 [![Skills](https://img.shields.io/badge/skills-49%20zero--bloat-3b82f6?style=flat-square)](SKILLS.md)
 [![Agents](https://img.shields.io/badge/agents-1%20orchestrator%20%2B%206%20specialists-8b5cf6?style=flat-square)](#the-7-agents)
@@ -106,7 +106,7 @@ Horus picks the smallest pipeline that satisfies the request:
 
 ## Installation
 
-**Requirements:** Python 3.8+ (zero third-party dependencies for Horus scripts), PowerShell 5.1+ or Bash, and Node.js 22.5+ (only if enabling `horus-context-mode` MCP's built-in `node:sqlite`).
+**Requirements:** Python 3.10+ (zero third-party dependencies for Horus scripts; CI-tested on 3.10–3.15), PowerShell 5.1+ or Bash, and Node.js 22.5+ (only if enabling `horus-context-mode` MCP's built-in `node:sqlite`; pinned via `engines` in `.opencode/context-mode/package.json`).
 
 ### Standalone Global Install (Recommended — Works for EVERY App)
 
@@ -378,6 +378,7 @@ horus-super-agent/
 ├─ opencode.jsonc                  # OpenCode V2 config (permissions array + MCP)
 ├─ opencode.v1.json                # OpenCode V1 config (permission map + MCP)
 ├─ install.ps1 / install.sh        # Project & standalone global installers (OpenCode, Antigravity, DSH, All)
+├─ finish-db-migration.ps1         # One-shot friendly wrapper: finish a pending OpenCode DB migration (see Tooling)
 ├─ adapters/
 │  ├─ antigravity/mcp_config.json  # Google Antigravity MCP template
 │  └─ dsh/cordis.patch.yml         # DeepSeek Harness Desktop App Cordis YAML MCP patch template
@@ -395,7 +396,9 @@ horus-super-agent/
 │  ├─ horus_foundry.py             # Linear-orchestrated parallel worktree workers (opencode/agy/dsh)
 │  ├─ horus_todo.py                # Git-tracked .todo.md checklist + live local sidebar
 │  ├─ sync_upstream.py             # Upstream skill sync with customized-skill protection
-│  └─ migrate-opencode-db.py       # Safe OpenCode SQLite schema migration helper
+│  ├─ migrate-opencode-db.py       # Safe OpenCode SQLite schema migration helper
+│  ├─ gen_skills_index.py          # Drift guard: README skill counts/chars vs the tree (--check in CI)
+│  └─ benchmark_catalog.py         # Regenerates docs/BENCHMARKS.md from live measurements
 └─ tests/
    ├─ test_horus.py                # Integrity & multi-harness install tests
    └─ test_gates.py                # Behaviour tests: evidence gates, installer safety, servers, context store
@@ -403,11 +406,17 @@ horus-super-agent/
 
 ### Verify & Test
 ```bash
-# Test dependency (CI installs this too)
-python -m pip install pyyaml
+# Test dependency (CI installs this exact pin too)
+python -m pip install pyyaml==6.0.4
 
 # Auto-detect and validate installed harness(es) (OpenCode, Antigravity, DSH, or all)
 python scripts/validate_horus.py
+
+# Guard README skill counts / description-char claims against drift (also in CI)
+python scripts/gen_skills_index.py --check
+
+# Regenerate measured catalog benchmarks (docs/BENCHMARKS.md)
+python scripts/benchmark_catalog.py
 
 # Run the full suite (zero __pycache__)
 PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests -v
@@ -415,6 +424,16 @@ PYTHONDONTWRITEBYTECODE=1 python -m unittest discover -s tests -v
 # Lint first-party scripts
 python -m ruff check scripts tests
 ```
+
+### Platform Support Matrix
+
+| Capability | Windows | Linux | macOS |
+| :--- | :--- | :--- | :--- |
+| Core scripts (`plan.py`, `horus_todo.py`, validators) | Tested (CI `windows-latest`) | Tested (CI `ubuntu-latest`) | Same code paths as Linux |
+| POSIX process-group behaviours | Skipped by design in tests (`skipIf os.name == "nt"`) | Tested | Tested via Linux paths |
+| Bash installer (`install.sh`) | Use `install.ps1` | Tested | Supported (same script) |
+| `horus-context-mode` MCP (`node:sqlite`) | Node 22.5+ | Node 22.5+ | Node 22.5+ |
+| Python versions | 3.10–3.15 (CI matrix) | 3.10–3.15 (CI matrix) | Untested in CI; same stdlib code |
 
 ### OpenCode V2 vs V1
 - **V2 (default):** `opencode.jsonc` and `.opencode/agents/*.md` use the `permissions` array.

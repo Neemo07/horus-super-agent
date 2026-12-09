@@ -1,3 +1,17 @@
+## [Unreleased]
+
+### Fixed
+- Proof-command tests broke on machines whose Python path contains a space (e.g. `C:\Users\<Name With Spaces>\...`): the `--run` strings embedded `sys.executable` unquoted, so `plan.py`'s shell execution split the path and every evidence-gated test failed. Tests now quote the executable; verified on Python 3.15/Windows.
+- CI matrix widened to Python 3.10–3.15 (was 3.10–3.12) and test/lint dependencies pinned (`pyyaml==6.0.4`, `ruff==0.17.6`) so results are reproducible.
+
+### Added
+- `SECURITY.md` (supported versions + private vulnerability reporting via GitHub Security Advisories).
+- `.github/dependabot.yml` (GitHub Actions + context-mode npm), issue templates (bug/feature), and a PR template with the proof checklist.
+- `README.ar.md` — Arabic mirror of the main README.
+- `scripts/gen_skills_index.py --check` in CI: guards README skill count / description-char claims against drift from the tree.
+- `scripts/benchmark_catalog.py` + `docs/BENCHMARKS.md`: measured catalog numbers (49 skills, 5,139 description chars verified) regenerated on demand.
+- README: dynamic release-version badge (no more hardcoded hash), platform support matrix, and `finish-db-migration.ps1` documented in the repo structure.
+
 ## [0.11.2] - 2026-12-05
 
 ### Changed
