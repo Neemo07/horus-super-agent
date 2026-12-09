@@ -34,8 +34,14 @@ def free_port():
         return s.getsockname()[1]
 
 
-def wait_for_port(port):
+def wait_for_port(port, proc=None, err_path=None):
     for _ in range(100):
+        if proc is not None and proc.poll() is not None:
+            tail = ""
+            if err_path is not None and Path(err_path).exists():
+                tail = Path(err_path).read_text(encoding="utf-8", errors="replace")[-500:]
+            raise AssertionError(
+                f"server exited early (code {proc.returncode}) before listening on {port}: {tail}")
         try:
             socket.create_connection(("127.0.0.1", port), timeout=0.2).close()
             return
@@ -279,14 +285,32 @@ class TodoCase(unittest.TestCase):
 
     def test_sidebar_rejects_other_websites(self):
         self.todo.write_text("- [ ] keep me\n", encoding="utf-8")
-        port = free_port()
-        server = subprocess.Popen(
-            [sys.executable, str(ROOT / "scripts" / "horus_todo.py"), "--dir", str(self.dir), "--no-git",
-             "serve", "--port", str(port)],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-        )
-        self.addCleanup(lambda: (server.kill(), server.wait()))
-        wait_for_port(port)
+        # Retry startup a few times on fresh ports: ephemeral-port races and slow
+        # cold starts (notably macOS runners) must not masquerade as product bugs.
+        # Server stderr is captured so a real startup crash is diagnosable.
+        err_path = self.dir / "sidebar-stderr.log"
+        server = None
+        port = None
+        last_error = ""
+        for _attempt in range(3):
+            port = free_port()
+            with err_path.open("w+", encoding="utf-8") as err:
+                server = subprocess.Popen(
+                    [sys.executable, str(ROOT / "scripts" / "horus_todo.py"), "--dir", str(self.dir), "--no-git",
+                     "serve", "--port", str(port)],
+                    stdout=subprocess.DEVNULL, stderr=err,
+                )
+                self.addCleanup(lambda s=server: (s.kill(), s.wait()))
+                try:
+                    wait_for_port(port, proc=server, err_path=err_path)
+                    break
+                except AssertionError as exc:
+                    last_error = str(exc)
+                    server.kill()
+                    server.wait()
+                    server = None
+        if server is None:
+            self.fail(f"sidebar server never started after 3 attempts: {last_error}")
         body = b'{"items": []}'
         self.assertEqual(http_status(port, "POST", "/api/save", body, {"Content-Type": "text/plain"}), 415)
         evil = {"Content-Type": "application/json", "Origin": "http://evil.example"}

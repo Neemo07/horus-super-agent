@@ -401,6 +401,15 @@ def api_promote(repo_root: Path, filename: str, body: dict) -> tuple[int, dict]:
 class SidebarServer(HTTPServer):
     """Loopback server bound to one project's todo file."""
 
+    def server_bind(self) -> None:
+        # TCPServer.server_bind calls socket.getfqdn(host) after bind() and before
+        # listen(); on macOS runners that reverse lookup can stall for tens of
+        # seconds, leaving the process alive but not yet listening. We only ever
+        # bind 127.0.0.1, so the canonical name is the literal host.
+        self.socket.bind(self.server_address)
+        self.server_address = self.socket.getsockname()
+        self.server_name = str(self.server_address[0])
+
     def __init__(self, port: int, repo_root: Path, filename: str, git_track: bool):
         super().__init__(("127.0.0.1", port), SidebarHandler)
         self.repo_root = repo_root
