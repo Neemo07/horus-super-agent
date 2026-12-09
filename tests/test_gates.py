@@ -23,9 +23,9 @@ ROOT = Path(os.environ.get("HORUS_TEST_ROOT") or Path(__file__).resolve().parent
 PLAN_PY = ROOT / ".opencode" / "skills" / "planning-with-evidence" / "scripts" / "plan.py"
 INSTALLER = ROOT / "scripts" / "install_harness.py"
 
-PASS = f'{sys.executable} -c "raise SystemExit(0)"'
-PASS_TWO = f'{sys.executable} -c "raise SystemExit(0)  # second"'
-FAIL = f'{sys.executable} -c "raise SystemExit(1)"'
+PASS = f'"{sys.executable}" -c "raise SystemExit(0)"'
+PASS_TWO = f'"{sys.executable}" -c "raise SystemExit(0)  # second"'
+FAIL = f'"{sys.executable}" -c "raise SystemExit(1)"'
 
 
 def free_port():
