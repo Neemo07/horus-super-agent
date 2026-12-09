@@ -19,9 +19,24 @@ import shutil
 import subprocess
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
-VERSION = "0.11.2"
+
+def _load_version() -> str:
+    """Single source of truth: repo-root VERSION file (kept in sync by bump_version.py)."""
+    here = Path(__file__).resolve()
+    for candidate in (here.parent.parent / "VERSION", here.parent / "VERSION"):
+        try:
+            text = candidate.read_text(encoding="utf-8").strip()
+        except OSError:
+            continue
+        if text:
+            return text.splitlines()[0].strip()
+    return "0.11.2"  # fallback for installed copies (bump_version.py keeps this in sync)
+
+
+VERSION = _load_version()
 MARKER_BEGIN = "<!-- HORUS:BEGIN -->"
 MARKER_END = "<!-- HORUS:END -->"
 HELPER_SCRIPTS = [
@@ -31,7 +46,71 @@ HELPER_SCRIPTS = [
     "horus_foundry.py",
     "horus_todo.py",
     "install_harness.py",
+    "doctor.py",
+    "gen_skills_index.py",
+    "benchmark_catalog.py",
+    "bump_version.py",
 ]
+
+# Install profiles: `full` is the historical behaviour (everything).
+# Other profiles filter SKILLS ONLY — agents, commands, context-mode and the
+# dashboard always install in full, because the safety rules in AGENTS.md
+# reference skills by name and a missing core skill would break the harness.
+MINIMAL_SKILLS = [
+    "planning-with-evidence",
+    "subagent-driven-dev",
+    "brainstorming",
+    "anti-hallucination-harness",
+    "autonomous-critical-thinking",
+    "writing-skills",
+    "systematic-debugging",
+    "test-driven-development",
+    "finishing-a-development-branch",
+    "using-git-worktrees",
+    "horus-context-mode",
+    "horus-memory",
+]
+WEB_SKILLS = MINIMAL_SKILLS + [
+    "speed-engineer",
+    "vercel-react-best-practices",
+    "supabase-postgres-best-practices",
+    "webapp-testing",
+    "frontend-design",
+    "design-engineering",
+    "ui-ux-design-systems",
+    "mcp-builder",
+    "modern-web-guidance",
+    "horus-browser",
+    "graphify",
+]
+SYSTEMS_SKILLS = MINIMAL_SKILLS + [
+    "modern-c-mastery",
+    "cpp20-win32-re",
+    "native-gui-architecture",
+    "security-audit",
+    "senior-engineering-partner",
+    "horusrea",
+    "agent-architecture-reference",
+    "graphify",
+]
+PROFILES: dict[str, list[str] | None] = {
+    "full": None,
+    "minimal": MINIMAL_SKILLS,
+    "web": WEB_SKILLS,
+    "systems": SYSTEMS_SKILLS,
+}
+
+
+def profile_skills(profile: str, src_opencode: Path) -> list[str]:
+    """Skill names a profile installs (intersected with what actually exists)."""
+    all_names = sorted(
+        d.name for d in (src_opencode / "skills").iterdir()
+        if d.is_dir() and (d / "SKILL.md").is_file()
+    )
+    wanted = PROFILES[profile]
+    if wanted is None:
+        return all_names
+    return sorted(set(wanted) & set(all_names))
 
 
 BACKUP_DIR_NAME = "horus-backup"
@@ -116,7 +195,9 @@ class SafeCopier:
         dst.write_bytes(data)
         shutil.copymode(src, dst)
 
-    def copy_tree(self, src: Path, dst: Path, transform=None) -> None:
+    def copy_tree(self, src: Path, dst: Path, transform=None, only_top=None) -> None:
+        # only_top (profile skill filtering) applies to this level only;
+        # recursive calls deliberately do not propagate it.
         if dst.is_symlink():
             self.skipped.append(f"{dst} (symlink)")
             return
@@ -126,6 +207,8 @@ class SafeCopier:
         dst.mkdir(parents=True, exist_ok=True)
         for entry in sorted(src.iterdir()):
             if _ignored(entry):
+                continue
+            if only_top is not None and entry.name not in only_top:
                 continue
             if entry.is_dir():
                 self.copy_tree(entry, dst / entry.name, transform)
@@ -145,10 +228,14 @@ class SafeCopier:
             print("Horus never writes through symlinks. Copy those files yourself, or replace the link and re-run.")
 
 
-def source_inventory(src_opencode: Path) -> dict:
+def source_inventory(src_opencode: Path, profile: str = "full", harness: str = "", mode: str = "") -> dict:
     return {
         "version": VERSION,
-        "skills": sorted(d.name for d in (src_opencode / "skills").iterdir() if (d / "SKILL.md").is_file()),
+        "profile": profile,
+        "harness": harness,
+        "mode": mode,
+        "installed_at": datetime.now(timezone.utc).isoformat(),
+        "skills": profile_skills(profile, src_opencode),
         "agents": sorted(f.name for f in (src_opencode / "agents").glob("*.md")),
         "commands": sorted(f.name for f in (src_opencode / "commands").glob("*.md")),
     }
@@ -494,7 +581,7 @@ def convert_agent_to_opencode_v1(text: str) -> str:
     return "---\n" + "\n".join(fm_lines) + "\n---\n" + parts[1]
 
 
-def install_opencode_files(repo_root: Path, mode: str, target_dir: Path, v1: bool = False) -> int:
+def install_opencode_files(repo_root: Path, mode: str, target_dir: Path, v1: bool = False, profile: str = "full") -> int:
     """Copy the OpenCode pack without destroying anything (install.sh/ps1 handle the config files)."""
     src_opencode = repo_root / ".opencode"
     if mode == "global":
@@ -516,13 +603,14 @@ def install_opencode_files(repo_root: Path, mode: str, target_dir: Path, v1: boo
         return convert_agent_to_opencode_v1(text) if v1 else text
 
     copier = SafeCopier(cfg_root, base / BACKUP_DIR_NAME)
+    skill_filter = None if profile == "full" else set(profile_skills(profile, src_opencode))
     copier.copy_tree(src_opencode / "agents", base / "agents", agent_transform)
-    copier.copy_tree(src_opencode / "skills", base / "skills", rewrite)
+    copier.copy_tree(src_opencode / "skills", base / "skills", rewrite, only_top=skill_filter)
     copier.copy_tree(src_opencode / "commands", base / "commands", rewrite)
     copier.copy_tree(src_opencode / "context-mode", base / "context-mode")
     copier.copy_tree(src_opencode / "dashboard", base / "dashboard")
     copy_helper_scripts(repo_root, cfg_root / "scripts", copier)
-    write_manifest(base, source_inventory(src_opencode))
+    write_manifest(base, source_inventory(src_opencode, profile=profile, harness="opencode", mode=mode))
     copier.report()
     return 0
 
@@ -584,10 +672,11 @@ def antigravity_layout(mode: str, target_dir: Path) -> Layout:
     return Layout(target_dir / ".agents", target_dir, ".agents/skills", ".agents/context-mode", None)
 
 
-def copy_antigravity_files(src_opencode: Path, layout: Layout, copier: SafeCopier) -> None:
+def copy_antigravity_files(src_opencode: Path, layout: Layout, copier: SafeCopier, profile: str = "full") -> None:
     base = layout.base
     rewrite = markdown_rewriter(**layout.roots())
-    copier.copy_tree(src_opencode / "skills", base / "skills", rewrite)
+    skill_filter = None if profile == "full" else set(profile_skills(profile, src_opencode))
+    copier.copy_tree(src_opencode / "skills", base / "skills", rewrite, only_top=skill_filter)
     copier.copy_tree(src_opencode / "agents", base / "agents", rewrite)
     copier.copy_tree(src_opencode / "context-mode", base / "context-mode")
     if (src_opencode / "dashboard").is_dir():
@@ -648,14 +737,14 @@ def wire_antigravity_global(layout: Layout, inventory: dict) -> None:
     print(merge_antigravity_mcp_config(Path.home() / ".gemini" / "antigravity" / "mcp_config.json", layout.ctx_server))
 
 
-def install_antigravity(repo_root: Path, mode: str, target_dir: Path, force_config: bool) -> int:
+def install_antigravity(repo_root: Path, mode: str, target_dir: Path, force_config: bool, profile: str = "full") -> int:
     src_opencode = repo_root / ".opencode"
     layout = antigravity_layout(mode, target_dir)
-    inventory = source_inventory(src_opencode)
+    inventory = source_inventory(src_opencode, profile=profile, harness="antigravity", mode=mode)
     anchor = Path.home() / ".gemini" if mode == "global" else target_dir
     copier = SafeCopier(anchor, layout.base / BACKUP_DIR_NAME)
 
-    copy_antigravity_files(src_opencode, layout, copier)
+    copy_antigravity_files(src_opencode, layout, copier, profile=profile)
     write_antigravity_rule(repo_root, layout)
     if mode == "project":
         wire_antigravity_project(layout, inventory, force_config)
@@ -681,10 +770,11 @@ def dsh_layout(mode: str, target_dir: Path, dsh_home: Path) -> tuple[Layout, Pat
     return layout, target_dir / "skills"
 
 
-def copy_dsh_files(src_opencode: Path, layout: Layout, skills_dst: Path, copier: SafeCopier) -> None:
+def copy_dsh_files(src_opencode: Path, layout: Layout, skills_dst: Path, copier: SafeCopier, profile: str = "full") -> None:
     base = layout.base
     rewrite = markdown_rewriter(**layout.roots())
-    copier.copy_tree(src_opencode / "skills", skills_dst, rewrite)
+    skill_filter = None if profile == "full" else set(profile_skills(profile, src_opencode))
+    copier.copy_tree(src_opencode / "skills", skills_dst, rewrite, only_top=skill_filter)
     copier.copy_tree(src_opencode / "agents", base / "agents", rewrite)
     copier.copy_tree(src_opencode / "commands", base / "commands", rewrite)
     copier.copy_tree(src_opencode / "context-mode", base / "context-mode")
@@ -743,15 +833,16 @@ def install_dsh(
     target_dir: Path,
     force_config: bool,
     apply_profiles: bool = False,
+    profile: str = "full",
 ) -> int:
     src_opencode = repo_root / ".opencode"
     dsh_home = Path(os.environ.get("DSH_HOME") or (Path.home() / ".dsh"))
     layout, skills_dst = dsh_layout(mode, target_dir, dsh_home)
-    inventory = source_inventory(src_opencode)
+    inventory = source_inventory(src_opencode, profile=profile, harness="dsh", mode=mode)
     anchor = dsh_home if mode == "global" else target_dir
     copier = SafeCopier(anchor, layout.base / BACKUP_DIR_NAME)
 
-    copy_dsh_files(src_opencode, layout, skills_dst, copier)
+    copy_dsh_files(src_opencode, layout, skills_dst, copier, profile=profile)
     write_dsh_rules(repo_root, mode, target_dir, layout, force_config)
     if mode == "global":
         wire_dsh_global_rules(layout, dsh_home, inventory)
@@ -785,6 +876,12 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="In global DSH mode, safely append horus-context-mode into existing $DSH_HOME/profiles/*/cordis.patch.yml files.",
     )
+    ap.add_argument(
+        "--profile",
+        choices=sorted(PROFILES),
+        default="full",
+        help="Install profile: full (all skills, historical behaviour), minimal (core only), web, or systems. Agents/commands/context-mode always install in full; only skills are filtered.",
+    )
     args = ap.parse_args(argv)
 
     repo_root = Path(__file__).resolve().parent.parent
@@ -793,10 +890,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.harness == "opencode-global":
         return finalize_opencode_global(target_dir)
     if args.harness == "opencode":
-        return install_opencode_files(repo_root, args.mode, target_dir, v1=args.opencode_v1)
+        return install_opencode_files(repo_root, args.mode, target_dir, v1=args.opencode_v1, profile=args.profile)
     if args.harness == "antigravity":
-        return install_antigravity(repo_root, args.mode, target_dir, args.force_config)
-    return install_dsh(repo_root, args.mode, target_dir, args.force_config, apply_profiles=args.apply_dsh_profiles)
+        return install_antigravity(repo_root, args.mode, target_dir, args.force_config, profile=args.profile)
+    return install_dsh(repo_root, args.mode, target_dir, args.force_config, apply_profiles=args.apply_dsh_profiles, profile=args.profile)
 
 
 if __name__ == "__main__":

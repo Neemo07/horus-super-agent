@@ -19,14 +19,36 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
       - name: Install test dependencies
-        run: python -m pip install pyyaml==6.0.4
+        run: python -m pip install -r requirements-dev.txt
       - name: Run unit tests
         run: python -m unittest discover -s tests
       - name: Validate installation
         run: python scripts/validate_horus.py
       - name: Guard README skills claims against drift
         run: python scripts/gen_skills_index.py --check
+      - name: Guard version consistency (VERSION vs code vs CHANGELOG)
+        run: python scripts/bump_version.py --check
+
+  macos-smoke:
+    # One macOS leg (3.12) covers the POSIX paths Windows skips (bash installer,
+    # process groups) without multiplying the full matrix cost.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - name: Install test dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Run unit tests
+        run: python -m unittest discover -s tests
+      - name: Validate installation
+        run: python scripts/validate_horus.py
 
   lint:
     runs-on: ubuntu-latest
@@ -35,7 +57,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
       - name: Install ruff
-        run: python -m pip install ruff==0.17.6
+        run: python -m pip install -r requirements-dev.txt
       - name: Lint first-party Python
         run: python -m ruff check scripts tests

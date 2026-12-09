@@ -7,6 +7,7 @@ FORCE_CONFIG=0
 APPLY_DSH_PROFILES=0
 OPENCODE_V1=0
 HARNESS="opencode"
+PROFILE="full"
 
 shift || true
 while [[ $# -gt 0 ]]; do
@@ -21,6 +22,13 @@ while [[ $# -gt 0 ]]; do
     --harness=*)
       HARNESS="${1#--harness=}"
       ;;
+    --profile)
+      shift
+      PROFILE="${1:-full}"
+      ;;
+    --profile=*)
+      PROFILE="${1#--profile=}"
+      ;;
     *) TARGET_DIR="$1" ;;
   esac
   shift || true
@@ -30,6 +38,14 @@ case "$HARNESS" in
   opencode|antigravity|dsh|all) ;;
   *)
     echo "Unsupported --harness '$HARNESS' (expected: opencode, antigravity, dsh, all)" >&2
+    exit 1
+    ;;
+esac
+
+case "$PROFILE" in
+  full|minimal|web|systems) ;;
+  *)
+    echo "Unsupported --profile '$PROFILE' (expected: full, minimal, web, systems)" >&2
     exit 1
     ;;
 esac
@@ -71,6 +87,7 @@ run_harness_adapter() {
     --harness "$adapter" \
     --mode "$MODE" \
     --target-dir "$TARGET_DIR" \
+    --profile "$PROFILE" \
     ${extra[@]+"${extra[@]}"}   # bash 3.2 + `set -u` rejects a bare empty array
 }
 
@@ -102,10 +119,10 @@ if [[ "$HARNESS" == "opencode" || "$HARNESS" == "all" ]]; then
     fi
     # Overlay copy: nothing is deleted, and any file that differs is backed up first.
     python3 "$SCRIPT_DIR/scripts/install_harness.py" --harness opencode --mode "$MODE" \
-      --target-dir "$TARGET_DIR" ${v1_args[@]+"${v1_args[@]}"}
+      --target-dir "$TARGET_DIR" --profile "$PROFILE" ${v1_args[@]+"${v1_args[@]}"}
   else
-    if [[ "$OPENCODE_V1" -eq 1 || "$MODE" == "global" ]]; then
-      echo "Python 3.8+ is required for global and --opencode-v1 installs." >&2
+    if [[ "$OPENCODE_V1" -eq 1 || "$MODE" == "global" || "$PROFILE" != "full" ]]; then
+      echo "Python 3.8+ is required for global, --opencode-v1, and non-full --profile installs." >&2
       exit 1
     fi
     # Without Python: snapshot whatever is already there, then overlay.
@@ -119,7 +136,7 @@ if [[ "$HARNESS" == "opencode" || "$HARNESS" == "all" ]]; then
       mkdir -p "$BASE/$d"
       cp -R "$SCRIPT_DIR/.opencode/$d/." "$BASE/$d/"
     done
-    for s in sync_upstream.py validate_horus.py migrate-opencode-db.py horus_foundry.py horus_todo.py install_harness.py; do
+    for s in sync_upstream.py validate_horus.py migrate-opencode-db.py horus_foundry.py horus_todo.py install_harness.py doctor.py gen_skills_index.py benchmark_catalog.py bump_version.py; do
       cp "$SCRIPT_DIR/scripts/$s" "$CFG/scripts/$s"
     done
   fi

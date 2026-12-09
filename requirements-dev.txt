@@ -1,0 +1,4 @@
+# Pinned test/lint dependencies (single place CI installs from).
+# Horus runtime scripts themselves stay stdlib-only.
+pyyaml==6.0.4
+ruff==0.17.6

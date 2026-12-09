@@ -170,10 +170,50 @@ def find_opencode_config(root: Path) -> Path | None:
     return None
 
 
-def owned_files(base: Path, kind: str) -> set[str] | None:
+# Install profiles (keep in sync with install_harness.MINIMAL_SKILLS — a test enforces it).
+PROFILE_CORE_SKILLS = [
+    "planning-with-evidence",
+    "subagent-driven-dev",
+    "brainstorming",
+    "anti-hallucination-harness",
+    "autonomous-critical-thinking",
+    "writing-skills",
+    "systematic-debugging",
+    "test-driven-development",
+    "finishing-a-development-branch",
+    "using-git-worktrees",
+    "horus-context-mode",
+    "horus-memory",
+]
+KNOWN_PROFILES = {"full", "minimal", "web", "systems"}
+_PROFILE_CHECKED: set[str] = set()
+
+
+def _check_manifest_profile(base: Path, data, fail) -> None:
+    """Once per base: manifest profile must be known and include the core skills."""
+    key = str(base)
+    if key in _PROFILE_CHECKED:
+        return
+    _PROFILE_CHECKED.add(key)
+    profile = data.get("profile", "full") if isinstance(data, dict) else "full"
+    if profile not in KNOWN_PROFILES:
+        fail(f"{base / 'horus-manifest.json'}: unknown install profile {profile!r} "
+             f"(expected one of {sorted(KNOWN_PROFILES)})")
+        return
+    if profile != "full":
+        installed = set(data.get("skills", [])) if isinstance(data, dict) else set()
+        missing = [s for s in PROFILE_CORE_SKILLS if s not in installed]
+        if missing:
+            fail(f"manifest profile {profile!r} is missing core skills: {missing} "
+                 "(reinstall with --profile full or fix horus-manifest.json)")
+
+
+def owned_files(base: Path, kind: str, fail=None) -> set[str] | None:
     """Names Horus installed under `base`, or None when everything should be checked."""
     try:
         data = json.loads((base / "horus-manifest.json").read_text(encoding="utf-8"))
+        if kind == "skills" and fail is not None:
+            _check_manifest_profile(base, data, fail)
         return set(data[kind]) or None
     except (OSError, ValueError, KeyError, TypeError):
         return None
@@ -336,19 +376,23 @@ def check_commands(cmds_dir: Path, fail) -> None:
             fail(f"commands/{cmd}: {exc}")
 
 
-def check_skill_resources(skills_dir: Path, fail) -> None:
-    vibe_dir = skills_dir / "vibe"
-    for tpl in REQUIRED_VIBE_TEMPLATES:
-        if not (vibe_dir / "templates" / tpl).exists():
-            fail(f"Missing Vibe template: skills/vibe/templates/{tpl}")
-    for ref in REQUIRED_VIBE_REFS:
-        if not (vibe_dir / "references" / ref).exists():
-            fail(f"Missing Vibe handbook: skills/vibe/references/{ref}")
+def check_skill_resources(skills_dir: Path, fail, installed: set[str] | None = None) -> None:
+    # Profile installs may legitimately omit optional suites (vibe, graphify);
+    # only demand their resources when the skill itself was installed.
+    if installed is None or "vibe" in installed:
+        vibe_dir = skills_dir / "vibe"
+        for tpl in REQUIRED_VIBE_TEMPLATES:
+            if not (vibe_dir / "templates" / tpl).exists():
+                fail(f"Missing Vibe template: skills/vibe/templates/{tpl}")
+        for ref in REQUIRED_VIBE_REFS:
+            if not (vibe_dir / "references" / ref).exists():
+                fail(f"Missing Vibe handbook: skills/vibe/references/{ref}")
 
-    graphify_refs = skills_dir / "graphify" / "references"
-    for gref in REQUIRED_GRAPHIFY_REFS:
-        if not (graphify_refs / gref).exists():
-            fail(f"Missing Graphify reference: skills/graphify/references/{gref}")
+    if installed is None or "graphify" in installed:
+        graphify_refs = skills_dir / "graphify" / "references"
+        for gref in REQUIRED_GRAPHIFY_REFS:
+            if not (graphify_refs / gref).exists():
+                fail(f"Missing Graphify reference: skills/graphify/references/{gref}")
 
 
 def validate_opencode(root: Path, allow_models: bool) -> list[str]:
@@ -362,18 +406,22 @@ def validate_opencode(root: Path, allow_models: bool) -> list[str]:
     check_opencode_config(root, fail)
     agent_files = check_agents(base, allow_models, fail)
     skills_dir = base / "skills"
-    skill_dirs = validate_skills_dir(skills_dir, fail, owned_files(base, "skills"))
+    skill_dirs = validate_skills_dir(skills_dir, fail, owned_files(base, "skills", fail))
     check_commands(base / "commands", fail)
-    check_skill_resources(skills_dir, fail)
+    installed_names = {p.name for p in skill_dirs}
+    check_skill_resources(skills_dir, fail, installed_names)
     validate_context_mode(base / "context-mode", fail)
     validate_python_scripts(root, skills_dir, fail)
 
     if not errors:
+        vibe_tpl = len(REQUIRED_VIBE_TEMPLATES) if "vibe" in installed_names else 0
+        vibe_refs = len(REQUIRED_VIBE_REFS) if "vibe" in installed_names else 0
+        graphify_refs = len(REQUIRED_GRAPHIFY_REFS) if "graphify" in installed_names else 0
         print(
             f"HORUS VALIDATION PASSED ({layout}): "
             f"{len(agent_files)} agents, {len(skill_dirs)} skills, {len(REQUIRED_COMMANDS)} commands, "
-            f"{len(REQUIRED_VIBE_TEMPLATES)} Vibe templates, {len(REQUIRED_VIBE_REFS)} bilingual Vibe handbooks, "
-            f"{len(REQUIRED_GRAPHIFY_REFS)} Graphify references."
+            f"{vibe_tpl} Vibe templates, {vibe_refs} bilingual Vibe handbooks, "
+            f"{graphify_refs} Graphify references."
         )
     return errors
 
@@ -386,7 +434,7 @@ def validate_antigravity(root: Path) -> list[str]:
     base = nested if nested.is_dir() else root
     layout = "antigravity/project" if nested.is_dir() else "antigravity/global"
 
-    skill_dirs = validate_skills_dir(base / "skills", fail, owned_files(base, "skills"))
+    skill_dirs = validate_skills_dir(base / "skills", fail, owned_files(base, "skills", fail))
     agents = sorted((base / "agents").glob("*.md")) if (base / "agents").is_dir() else []
     if len(agents) < 7:
         fail(f"Antigravity agents/ expected >=7 files, found {len(agents)}")
@@ -444,7 +492,7 @@ def validate_dsh(root: Path) -> list[str]:
         skills_dir = root.parent / "skills"
         layout = "dsh/global"
 
-    skill_dirs = validate_skills_dir(skills_dir, fail, owned_files(base, "skills"))
+    skill_dirs = validate_skills_dir(skills_dir, fail, owned_files(base, "skills", fail))
     agents = sorted((base / "agents").glob("*.md")) if (base / "agents").is_dir() else []
     if len(agents) < 7:
         fail(f"DSH agents/ expected >=7 files, found {len(agents)}")
