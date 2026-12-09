@@ -21,6 +21,7 @@ Specs before code · File-locked parallel subagents · Mechanical proof-gated ta
 
 <p align="center">
   <a href="#why-horus-exists">Why Horus</a> ·
+  <a href="#60-second-quickstart">Quickstart</a> ·
   <a href="#architecture--execution-engine">Architecture</a> ·
   <a href="#installation">Installation</a> ·
   <a href="#4-layer-memory-context--knowledge-graph">4-Layer Memory</a> ·
@@ -30,6 +31,33 @@ Specs before code · File-locked parallel subagents · Mechanical proof-gated ta
   <a href="#tooling--scripts">Tooling</a> ·
   <a href="#configuration--verification">Config & Verify</a>
 </p>
+
+---
+
+## 60-Second Quickstart
+
+1. **Install one harness first** (omit `-Profile` for the full 49-skill set; `minimal` is the recommended first run):
+```powershell
+# Windows — OpenCode, minimal core profile
+.\install.ps1 -Mode global -Harness opencode -Profile minimal
+```
+```bash
+# Linux / macOS
+bash install.sh global --harness opencode --profile minimal
+```
+2. **Check the install** — doctor prints `PASS`/`WARN`/`FAIL` with the exact fix for every finding:
+```bash
+python scripts/doctor.py
+```
+3. **Open any project in OpenCode and run `/horus-init`.** Expect kickoff questions (execution mode, per-subagent models, Graphify index), then `plan.py init` creates `task_plan.md`. Profiles: `minimal` (core safety set) · `web` · `systems` · `full` (default, historical behaviour) — agents/commands/context-mode always install in full; only skills are filtered. Full options: [Installation](#installation).
+
+### When to use Horus / when not to
+
+| ✅ Use Horus when | ⛔ Skip Horus when |
+| :--- | :--- |
+| Multi-file features/refactors that benefit from parallel disjoint workers + proof | One-line fixes or throwaway prototypes you will delete (overhead > task) |
+| Legacy/binary work needing spec-first resurrection or audits | The workspace is untrusted — skills are executable instructions (see [docs/security.md](docs/security.md)) |
+| You want every "done" backed by a re-runnable command + SHA-256 evidence | You need a guaranteed-capped token bill (waves/subagents multiply calls by design) |
 
 ---
 
@@ -86,27 +114,15 @@ flowchart TD
 
 ### Adaptive Pipeline Routing
 
-Horus picks the smallest pipeline that satisfies the request:
-
-| Pipeline | Trigger | Sequence |
-| :--- | :--- | :--- |
-| `TRIVIAL` | ≤ 1 file touched | worker → verify |
-| `STANDARD` | Multi-file feature or refactor | `architect` → parallel worker wave → `reviewer` |
-| `REVERSE-ENGINEERING` | Binary / PE / legacy C++ port | `re-analyst` (Ghidra/IDA spec) → `c-engineer` → `reviewer` |
-| `WEB` | Web product or full-stack slice | `architect` (`vibe-spec-plan` + `speed-engineer`) → `web-engineer` (+ `ui-gui-engineer`) → Playwright E2E → `reviewer` → `vibe-test-gate` |
-| `CORE + UI` | Native desktop application | `architect` freezes contract → parallel `c-engineer` + `ui-gui-engineer` → integration build → `reviewer` |
-| `AUDIT / HARDENING` | Security or codebase audit | `senior-engineering-partner` (`AUDIT:`) / `security-audit` → user selects fixes → worker wave → `reviewer` |
-
-### 3-Attempt Escalating Retry Circuit Breaker
-1. **Attempt 1:** Re-dispatch worker with only `BLOCKERS`/`MAJORS` at exact `file:line`.
-2. **Attempt 2:** Refresh Graphify slice, attach exact failing stderr/logs, challenge the root-cause hypothesis, re-dispatch.
-3. **Attempt 3 (Circuit Breaker):** `plan.py block <id> "<reason>"` and pause with an interactive poll (*Expand Scope & Retry*, *Alternative Approach*, or *Keep Blocked & Handoff*).
+Horus picks the smallest pipeline that satisfies the request — `TRIVIAL` (≤ 1 file), `STANDARD`, `REVERSE-ENGINEERING`, `WEB`, `CORE + UI`, or `AUDIT / HARDENING` — and escalates reviewer failures through a 3-attempt circuit breaker (fix at `file:line` → refresh context and challenge the hypothesis → block & poll). Full routing table and retry protocol: [docs/architecture.md](docs/architecture.md).
 
 ---
 
 ## Installation
 
 **Requirements:** Python 3.10+ (zero third-party dependencies for Horus scripts; CI-tested on 3.10–3.15), PowerShell 5.1+ or Bash, and Node.js 22.5+ (only if enabling `horus-context-mode` MCP's built-in `node:sqlite`; pinned via `engines` in `.opencode/context-mode/package.json`).
+
+**Install profiles** (`-Profile` in PowerShell / `--profile` in Bash, default `full` = historical all-49-skills behaviour): `minimal` (12 core skills: evidence gates, orchestration, memory/context, safety), `web` (minimal + web/design/browser stack), `systems` (minimal + C/C++/Win32, RE and security stack). Agents, commands, context-mode and dashboard always install in full — only the skills set is filtered, and the choice is recorded in `horus-manifest.json` (`profile`, `harness`, `mode`, `installed_at`) which the validator and `doctor.py` understand. Recommended first run: a single harness with `-Profile minimal`, then widen.
 
 ### Standalone Global Install (Recommended — Works for EVERY App)
 
@@ -190,13 +206,7 @@ Horus separates code topology, cross-session memory, ephemeral log sandboxing, a
 
 ### `horus-memory` (`ai-memory`) + `graphify` Best-of-Both Setup
 
-Source-verified against both codebases — **keep both**, they solve orthogonal problems and have **zero port, storage, hook, or MCP namespace conflict**:
-
-- **Subagent-safe:** `ai-memory`'s OpenCode V2 plugin explicitly skips child sessions with `parentID`, so Horus's parallel DAG workers never steal root handoffs or receive duplicate system injections.
-- **Run `ai-memory` always-on (plugin + MCP):** After `ai-memory setup`, delete any 7 extra `ai-memory-*` skill folders it writes so Horus's single consolidated `horus-memory` skill remains the sole entry point with zero catalog bloat.
-- **Run `graphify` CLI-first by default:** Use `graphify extract . --code-only`, `graphify query/path/explain`, and `graphify update .` for **0 extra MCP tool-schema tokens** per turn (uncomment `graphify-mcp` only in massive repos).
-- **Never run `graphify opencode install`:** Horus already bundles the full Graphify v0.9.115 OpenCode skill and `/graphify` command; Graphify's `graphify.js` plugin prepends an `echo` reminder to your first shell command, which pollutes `ai-memory` tool capture.
-- **Keep boundaries clean:** Never paste raw `graphify-out/` dumps into `ai-memory` durable wiki pages.
+**Keep both** — they solve orthogonal problems with zero port/storage/hook/MCP conflicts: `ai-memory` always-on via plugin+MCP (consolidate its generated skills into the single `horus-memory` entry point), `graphify` CLI-first for 0 extra MCP tokens per turn, and never `graphify opencode install` (its first-command reminder pollutes tool capture). Full setup notes: [docs/memory-stack.md](docs/memory-stack.md).
 
 ---
 
@@ -365,7 +375,22 @@ python scripts/horus_todo.py serve --port 4178
 ```
 
 ### OpenCode DB Repair (`migrate-opencode-db.py`)
-Safely repairs a locked or V2→V1 mismatched `opencode.db` with dynamic column intersection, automatic backups, and `--dry-run`.
+Safely repairs a locked or V2→V1 mismatched `opencode.db` with dynamic column intersection, automatic backups, and `--dry-run`. Windows shortcut: `finish-db-migration.ps1` (repo root) wraps it with a running-app check — close OpenCode fully, then run it; safe to re-run.
+
+---
+
+## Troubleshooting (short version)
+
+Run `python scripts/doctor.py` first — it names the exact fix for every finding. The frequent ones:
+
+| Symptom | Fix |
+| :--- | :--- |
+| Doctor `FAIL node` | Upgrade Node.js to ≥ 22.5 (context-mode `node:sqlite`), or ignore if you don't use context-mode |
+| `opencode.db` locked / migration stalls | Close OpenCode completely, then `finish-db-migration.ps1` (backs up first) |
+| Validator: missing Vibe/Graphify references after a non-`full` profile install | Expected — those suites aren't in `minimal`/`systems`; reinstall `--profile full` if you need them |
+| Proof command fails on a spaced Python path (`'C:\Users\<Name>' is not recognized`) | Quote the executable in `--run` strings: `"C:\\...\\python.exe" -c "..."` (tests already do) |
+
+Deeper runbook: [docs/troubleshooting.md](docs/troubleshooting.md) · Security model: [docs/security.md](docs/security.md) · Reporting: [SECURITY.md](SECURITY.md).
 
 ---
 
@@ -398,22 +423,30 @@ horus-super-agent/
 │  ├─ sync_upstream.py             # Upstream skill sync with customized-skill protection
 │  ├─ migrate-opencode-db.py       # Safe OpenCode SQLite schema migration helper
 │  ├─ gen_skills_index.py          # Drift guard: README skill counts/chars vs the tree (--check in CI)
-│  └─ benchmark_catalog.py         # Regenerates docs/BENCHMARKS.md from live measurements
+│  ├─ benchmark_catalog.py         # Regenerates docs/BENCHMARKS.md from live measurements
+│  ├─ doctor.py                    # PASS/WARN/FAIL install & runtime diagnostics with exact fixes
+│  └─ bump_version.py              # VERSION single-source-of-truth bump + drift check (--check in CI)
+├─ docs/                             # architecture.md · memory-stack.md · troubleshooting.md · security.md · BENCHMARKS.md
 └─ tests/
    ├─ test_horus.py                # Integrity & multi-harness install tests
-   └─ test_gates.py                # Behaviour tests: evidence gates, installer safety, servers, context store
+   ├─ test_gates.py                # Behaviour tests: evidence gates, installer safety, servers, context store
+   └─ test_tooling.py              # Doctor, install profiles, version-bump & CI-config guards
 ```
 
 ### Verify & Test
 ```bash
-# Test dependency (CI installs this exact pin too)
-python -m pip install pyyaml==6.0.4
+# Test dependencies (CI installs these exact pins from requirements-dev.txt)
+python -m pip install -r requirements-dev.txt
+
+# Diagnose install/runtime state first (PASS/WARN/FAIL with exact fixes)
+python scripts/doctor.py
 
 # Auto-detect and validate installed harness(es) (OpenCode, Antigravity, DSH, or all)
 python scripts/validate_horus.py
 
-# Guard README skill counts / description-char claims against drift (also in CI)
+# Guard README skill counts / description-char claims and VERSION consistency (also in CI)
 python scripts/gen_skills_index.py --check
+python scripts/bump_version.py --check
 
 # Regenerate measured catalog benchmarks (docs/BENCHMARKS.md)
 python scripts/benchmark_catalog.py

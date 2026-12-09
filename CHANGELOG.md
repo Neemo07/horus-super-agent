@@ -10,6 +10,11 @@
 - `README.ar.md` — Arabic mirror of the main README.
 - `scripts/gen_skills_index.py --check` in CI: guards README skill count / description-char claims against drift from the tree.
 - `scripts/benchmark_catalog.py` + `docs/BENCHMARKS.md`: measured catalog numbers (49 skills, 5,139 description chars verified) regenerated on demand.
+- `scripts/doctor.py`: PASS/WARN/FAIL diagnostics (Python/Node/git, harness layouts project+global, manifest/profile sanity, context-mode entries, optional tools) with exact fix hints and `--json` output.
+- Install profiles (`-Profile` / `--profile`: `full` default, `minimal`, `web`, `systems`) filtering skills only; agents/commands/context-mode always install in full. Manifest now records `profile`, `harness`, `mode`, `installed_at`; validator enforces known profiles + core-skill presence per profile.
+- `VERSION` file as the single version source of truth (read by `install_harness.py` with an embedded fallback) + `scripts/bump_version.py` (`--check` drift guard in CI, `--new-version` to bump VERSION/code/CHANGELOG consistently).
+- Docs split: 60-second Quickstart + when-to-use guidance + troubleshooting summary in README; detail moved to `docs/architecture.md`, `docs/memory-stack.md`, `docs/troubleshooting.md`, `docs/security.md` (threat model). Platform support matrix added.
+- CI: macOS smoke job, pip cache via pinned `requirements-dev.txt`, Python 3.13–3.15 legs (3.10–3.15 total).
 - README: dynamic release-version badge (no more hardcoded hash), platform support matrix, and `finish-db-migration.ps1` documented in the repo structure.
 
 ## [0.11.2] - 2026-12-05
