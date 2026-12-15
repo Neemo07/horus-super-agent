@@ -24,6 +24,7 @@ venv/
 /evidence/
 /.horus/
 /graphify-out/
+/.hillclimb/
 
 # Upstream sync artifacts
 .opencode/SOURCES.lock.json

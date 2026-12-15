@@ -7,11 +7,11 @@ Runtimes below are machine-dependent; counts are exact for this commit.
 | Metric | Value | Notes |
 | :--- | :--- | :--- |
 | Skills (top-level, `.opencode/skills/*/SKILL.md`) | 49 | Counted from the tree |
-| Total skill-description characters | 5,139 | Sum of frontmatter `description:` lengths (budget guard lives in `validate_horus.py`) |
-| Total `SKILL.md` bytes | 425,117 | ≈ 106,279 tokens if a catalog ever had to load every body — progressive disclosure means it never does |
-| First-party Python (`scripts/` + `tests/`) | 10 files, 5,513 LOC | Excludes vendored skill packages |
-| Unit tests (discoverable) | 104 | `python -m unittest discover -s tests` |
-| `validate_horus.py` runtime | 0.24s | This machine; result: `HORUS VALIDATION PASSED (project): 7 agents, 49 skills, 26 commands, 4 Vibe templates, 8 bilingual Vibe handbooks, 8 Graphify references.` |
+| Total skill-description characters | 5,137 | Sum of frontmatter `description:` lengths (budget guard lives in `validate_horus.py`) |
+| Total `SKILL.md` bytes | 425,567 | ≈ 106,391 tokens if a catalog ever had to load every body — progressive disclosure means it never does |
+| First-party Python (`scripts/` + `tests/`) | 13 files, 6,665 LOC | Excludes vendored skill packages |
+| Unit tests (discoverable) | 116 | `python -m unittest discover -s tests` |
+| `validate_horus.py` runtime | 0.50s | This machine; result: `HORUS VALIDATION PASSED (project): 7 agents, 49 skills, 28 commands, 4 Vibe templates, 8 bilingual Vibe handbooks, 8 Graphify references.` |
 
 ## Token-savings claims (context-mode / graphify)
 

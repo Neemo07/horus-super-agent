@@ -51,6 +51,7 @@ case "$PROFILE" in
 esac
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+HORUS_VERSION="$(if [ -f "$SCRIPT_DIR/VERSION" ]; then head -n 1 "$SCRIPT_DIR/VERSION" | tr -d '[:space:]'; else echo "0.12.0"; fi)"
 TARGET_DIR="${TARGET_DIR:-$(pwd)}"
 
 copy_jsonc_as_strict_json() {
@@ -203,7 +204,7 @@ if [[ "$HARNESS" == "opencode" || "$HARNESS" == "all" ]]; then
   if [[ "$MODE" == "global" ]] && command -v python3 >/dev/null 2>&1; then
     python3 "$SCRIPT_DIR/scripts/install_harness.py" --harness opencode-global --mode global --target-dir "$BASE"
   fi
-  echo "Installed Horus v0.11.2 ($MODE) to $BASE"
+  echo "Installed Horus v$HORUS_VERSION ($MODE) to $BASE"
 
   if command -v python3 >/dev/null 2>&1; then
     python3 "$CFG/scripts/validate_horus.py" --harness opencode || true

@@ -1,16 +1,16 @@
 ---
 name: design-engineering
-description: "23-playbook UI craft, motion, Stageshow & landing-page suite: springs, gestures, break-ui, tokens, Swift."
+description: "24-playbook UI craft, motion, Stageshow, hillclimb & landing suite: springs, gestures, break-ui, Swift."
 license: MIT
 compatibility: opencode, antigravity, dsh
 metadata:
-  source: emilkowalski/skills + Benjitaylor/skills (stageshow) + elayadesign/ai-design-skills (figma-designer, landing-page-design)
+  source: emilkowalski/skills + Benjitaylor/skills (stageshow) + elayadesign/ai-design-skills (figma-designer, landing-page-design) + amElnagdy/design-hillclimb
   version: "0.7.4-horus"
 ---
 
 # Design Engineering Playbook Suite (Progressive Disclosure Router)
 
-All 23 full Design Engineering playbooks (20 Emil Kowalski craft playbooks + Benji Taylor's Stageshow faux-product-UI kit + Elaya Design's `figma-designer` & `landing-page-design`) and 2 quick-reference cheatsheets live under `.opencode/skills/design-engineering/references/`. **Never load all playbooks at once** — read ONLY the specific playbook(s) matching the user's task, then execute cleanly following Horus `AGENTS.md`.
+All 24 full Design Engineering playbooks (20 Emil Kowalski craft playbooks + Benji Taylor's Stageshow faux-product-UI kit + Elaya Design's `figma-designer` & `landing-page-design` + Ahmed Mohammed's `design-hillclimb` multi-model council) and 2 quick-reference cheatsheets live under `.opencode/skills/design-engineering/references/`. **Never load all playbooks at once** — read ONLY the specific playbook(s) matching the user's task, then execute cleanly following Horus `AGENTS.md`.
 
 > **Quick Cheatsheets (always fast to skim first):**
 > - `references/ui-cheatsheet.md` — concise UI craft & polish rules
@@ -36,6 +36,7 @@ All 23 full Design Engineering playbooks (20 Emil Kowalski craft playbooks + Ben
 | :--- | :--- |
 | Core design-engineering craft philosophy & UI polish | `emil-design-eng/SKILL.md` |
 | Stress-test UI with worst-case data (long strings, RTL, overflow, empty) | `break-ui/SKILL.md` (+ `break-ui/CATALOG.md`) |
+| Blind multi-model screenshot council review or reversible UI hillclimb (`/hillclimb`) | `design-hillclimb/SKILL.md` (+ `scripts/council.mjs`, `assets/`, `references/`) |
 | Build multiple genuinely different UI variants behind a switcher | `ui-prototype/SKILL.md` (+ `ui-prototype/PICKER.md`) |
 | Build faux product UI, marketing hero demos, cursor walkthroughs & bento shots (React/CSS) | `stageshow/SKILL.md` (+ `stageshow/kit/`, `examples/`, `references/`, `scripts/film.mjs`) |
 | Design inside Figma via Figma MCP (two-layer Light/Dark tokens, auto layout, 25-state buttons, Foundations frame) | `figma-designer/SKILL.md` |

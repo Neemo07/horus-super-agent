@@ -646,9 +646,10 @@ class InstallerCase(unittest.TestCase):
 
     @unittest.skipIf(os.name == "nt", "bash installer test runs on POSIX")
     def test_previous_release_rules_file_is_called_out(self):
-        # 0.11.2 moved rules into AGENTS.md, so even a 0.11.1 copy must be flagged.
+        # A rules file from any earlier release must be flagged, not kept silently.
         current = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
-        self.put("AGENTS.md", current.replace("v0.11.2)", "v0.11.1)", 1))
+        version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+        self.put("AGENTS.md", current.replace(f"v{version})", "v0.0.1)", 1))
         for extra in ((), ("--harness", "dsh")):
             r = subprocess.run(["bash", str(ROOT / "install.sh"), "project", str(self.proj), *extra],
                                capture_output=True, text=True, env=self.env, timeout=120)
@@ -729,6 +730,297 @@ class ReadOnlyAgentCase(unittest.TestCase):
                 self.assertIn(
                     f'- action: horus-context-mode_{tool}\n    resource: "*"\n    effect: deny', text, name
                 )
+
+
+
+COUNCIL_MJS = ROOT / ".opencode" / "skills" / "design-engineering" / "references" / "design-hillclimb" / "scripts" / "council.mjs"
+
+FAKE_OPENCODE_JS = r"""import fs from "node:fs";
+import path from "node:path";
+
+const args = process.argv.slice(2);
+if (args[0] === "--version") { console.log("opencode 2.0.0-test"); process.exit(0); }
+if (args[0] === "models") {
+  console.log("openai/gpt-5\ngoogle/gemini-2.5-pro\nxai/grok-4\n");
+  process.exit(0);
+}
+if (args[0] === "run" && args.includes("--help")) {
+  console.log("  --model <m>  --variant <v>  --agent <a>  --archived  --title <t>  --file <f>");
+  process.exit(0);
+}
+if (args[0] === "run") {
+  const flag = name => args.includes(name) ? args[args.indexOf(name) + 1] : null;
+  const model = flag("--model");
+  const cwd = process.cwd();
+  const logFile = process.env.FAKE_OPENCODE_LOG;
+  if (logFile) {
+    fs.appendFileSync(logFile, JSON.stringify({
+      args,
+      cwd,
+      cfg: JSON.parse(process.env.OPENCODE_CONFIG_CONTENT || "{}"),
+      hasOpencodeConfigEnv: Boolean(process.env.OPENCODE_CONFIG),
+    }) + "\n");
+  }
+  const read = name => fs.existsSync(path.join(cwd, name)) ? fs.readFileSync(path.join(cwd, name), "utf8").trim() : "";
+  if (read("hang.txt") === model) {
+    setTimeout(() => {}, 30000);
+    process.stdin.resume();
+  } else {
+    if (read("mutate.txt") === model) {
+      fs.writeFileSync(path.join(cwd, "tampered.txt"), "oops");
+    }
+    if (read("fail.txt") === model) {
+      console.error("error: transient provider rate limit");
+      process.exit(2);
+    }
+    const brief = fs.readFileSync(path.join(cwd, "BRIEF.md"), "utf8");
+    const fence = "\x60\x60\x60json\n";
+    const close = "\n\x60\x60\x60";
+    if (brief.includes("which version is better")) {
+      const better = fs.existsSync(path.join(cwd, "A", "better.txt")) ? "A" : "B";
+      const worse = better === "A" ? "B" : "A";
+      const doc = {
+        better: { clarity: better, layout: better, overall: better },
+        why: `${model} prefers ${better}`,
+        regressions: [{ worse_in: worse, evidence: "shot.png", what: "tight padding" }],
+      };
+      console.log(`\x1b[32mDone.\x1b[0m\n\n${fence}${JSON.stringify(doc)}${close}`);
+    } else {
+      const table = JSON.parse(read("scores.json") || "{}");
+      const scores = table[model] || table.all || { clarity: 8, layout: 8, overall: 8 };
+      const doc = {
+        verdict: `${model} review ok`,
+        scores,
+        findings: [{ criterion: "layout", severity: "low", evidence: "shot.png", defect: "minor", fix: "tweak" }],
+        strengths: ["clean"],
+      };
+      if (model === "google/gemini-2.5-pro") {
+        console.log(JSON.stringify({ type: "text", part: { text: `NDJSON:\n${fence}${JSON.stringify(doc)}${close}` } }));
+      } else {
+        console.log(`\x1b[1mScored.\x1b[0m\n\n${fence}${JSON.stringify(doc)}${close}`);
+      }
+    }
+  }
+}
+"""
+
+
+@unittest.skipUnless(shutil.which("node") and shutil.which("git"), "node and git required")
+class DesignHillclimbCase(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = Path(self._tmp.name)
+        self.council = self.root / "council"
+        self.council.mkdir()
+        (self.council / "brief.md").write_text(
+            "\ufeff# Settings screen review\n\nScore it against clarity and layout.\n",
+            encoding="utf-8",
+        )
+        (self.council / "compare-brief.md").write_text(
+            "# Settings screen: which version is better?\n",
+            encoding="utf-8",
+        )
+        self.fake_opencode = self._make_fake_opencode()
+
+    def _make_fake_opencode(self) -> Path:
+        script = self.root / "fake-opencode.mjs"
+        script.write_text(FAKE_OPENCODE_JS, encoding="utf-8")
+        if os.name == "nt":
+            wrapper = self.root / "fake-opencode.cmd"
+            wrapper.write_text(f'@echo off\r\nnode "{script}" %*\r\n', encoding="utf-8")
+            return wrapper
+        wrapper = self.root / "fake-opencode"
+        wrapper.write_text(f'#!/usr/bin/env sh\nexec node "{script}" "$@"\n', encoding="utf-8")
+        wrapper.chmod(0o755)
+        return wrapper
+
+    def _evidence(self, name: str, files=None) -> Path:
+        ev = self.root / name
+        ev.mkdir(parents=True, exist_ok=True)
+        (ev / "shot.png").write_bytes(b"png")
+        for key, value in (files or {}).items():
+            text = value if isinstance(value, str) else json.dumps(value)
+            (ev / key).write_text(text, encoding="utf-8")
+        return ev
+
+    def _run(self, *args: str, opencode_bin=None, log_file=None):
+        env = {
+            "PATH": os.environ.get("PATH", ""),
+            "HOME": str(self.root),
+            "USERPROFILE": str(self.root),
+            "OPENCODE_BIN": str(self.fake_opencode) if opencode_bin is None else opencode_bin,
+            "OPENCODE_CONFIG": "/should/be/stripped.json",
+        }
+        # Node 24 on Windows aborts during process init without SystemRoot
+        # (assertion: ncrypto::CSPRNG(nullptr, 0)). Keep only that one system
+        # variable so the sandbox still proves OPENCODE_CONFIG is stripped.
+        if os.environ.get("SystemRoot"):
+            env["SystemRoot"] = os.environ["SystemRoot"]
+        if log_file is not None:
+            env["FAKE_OPENCODE_LOG"] = str(log_file)
+        return subprocess.run(
+            ["node", str(COUNCIL_MJS), *args],
+            cwd=self.root, env=env, capture_output=True, text=True, timeout=30,
+        )
+
+    def test_judges_discovers_opencode_models_without_delegate_skills(self):
+        r = self._run("judges")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("opencode models (3", r.stdout)
+        self.assertIn("openai/gpt-5", r.stdout)
+        self.assertIn("google/gemini-2.5-pro", r.stdout)
+        none_r = self._run("judges", opencode_bin="")
+        self.assertEqual(none_r.returncode, 3)
+        self.assertIn("--manual", none_r.stderr)
+
+    def test_opencode_native_full_climb_read_only_archived_and_alias_reuse(self):
+        log_file = self.root / "calls.jsonl"
+        base = self._evidence("base", {"scores.json": {"all": {"clarity": 7, "layout": 7, "overall": 7}}})
+        judges = "gpt=openai/gpt-5,gemini=google/gemini-2.5-pro,grok=xai/grok-4"
+        r0 = self._run(
+            "score", str(self.council), "0", str(base),
+            "--judges", judges, "--criteria", "clarity,layout", log_file=log_file,
+        )
+        self.assertEqual(r0.returncode, 0, r0.stderr)
+        self.assertIn("gpt: overall 7", r0.stdout)
+        self.assertIn("gemini: overall 7", r0.stdout)
+
+        calls = [json.loads(ln) for ln in log_file.read_text(encoding="utf-8").splitlines() if ln.strip()]
+        self.assertEqual(len(calls), 3)
+        for call in calls:
+            self.assertIn("--archived", call["args"])
+            self.assertIn("--variant", call["args"])
+            self.assertEqual(call["args"][call["args"].index("--variant") + 1], "high")
+            self.assertIn("--agent", call["args"])
+            self.assertIn("--file", call["args"])
+            self.assertFalse(call["hasOpencodeConfigEnv"])
+            self.assertEqual(call["cfg"].get("instructions"), [])
+            self.assertEqual(call["cfg"].get("mcp"), {"horus-context-mode": {"enabled": False}})
+            perms = {(p["action"], p["effect"]) for p in call["cfg"].get("permissions", [])}
+            for action in (
+                "edit", "write", "patch", "shell", "bash", "question", "subagent", "skill",
+                "webfetch", "websearch", "todowrite",
+                "horus-context-mode_ctx_execute", "horus-context-mode_ctx_batch", "horus-context-mode_ctx_purge",
+            ):
+                self.assertIn((action, "deny"), perms)
+            self.assertIn(("read", "allow"), perms)
+            v1_perm = call["cfg"].get("permission", {})
+            for action in (
+                "edit", "write", "patch", "bash", "question", "task", "skill",
+                "webfetch", "websearch", "todowrite",
+                "horus-context-mode_ctx_execute", "horus-context-mode_ctx_batch", "horus-context-mode_ctx_purge",
+            ):
+                self.assertEqual(v1_perm.get(action), "deny")
+
+        r0b = self._run("score", str(self.council), "0b", str(base), "--judges", "gpt,gemini,grok")
+        self.assertEqual(r0b.returncode, 0, r0b.stderr)
+        rn = self._run("noise", str(self.council), "0", "0b")
+        self.assertEqual(rn.returncode, 0, rn.stderr)
+        self.assertIn("noise: 0", rn.stdout)
+
+        bad = self._run("score", str(self.council), "1", str(base), "--judges", "gpt=openai/gpt-4o,gemini,grok")
+        self.assertNotEqual(bad.returncode, 0)
+        self.assertIn("changed", bad.stderr.lower())
+
+        cand = self._evidence("cand", {
+            "better.txt": "yes",
+            "scores.json": {"all": {"clarity": 9, "layout": 8, "overall": 9}},
+        })
+        self.assertEqual(self._run("score", str(self.council), "1", str(cand), "--judges", "gpt,gemini,grok").returncode, 0)
+        rc = self._run("compare", str(self.council), "1", str(base), str(cand), "--judges", "gpt,gemini,grok")
+        self.assertEqual(rc.returncode, 0, rc.stderr)
+        self.assertIn("blind pick: new (new 3, kept 0, same 0, of 3 judges)", rc.stdout)
+        rd = self._run("diff", str(self.council), "0", "1", "--noise", "1")
+        self.assertEqual(rd.returncode, 0, rd.stderr)
+        self.assertIn("no score fell by more than the noise (1)", rd.stdout)
+
+    def test_opencode_judge_edit_is_caught_and_timeout_stops_judge(self):
+        ev = self._evidence("ev", {"mutate.txt": "openai/gpt-5", "fail.txt": "xai/grok-4"})
+        r = self._run(
+            "score", str(self.council), "0", str(ev),
+            "--judges", "gpt=openai/gpt-5,grok=xai/grok-4", "--criteria", "clarity,layout",
+        )
+        self.assertEqual(r.returncode, 0, r.stderr)
+        summary = json.loads((self.council / "round-0" / "score" / "summary.json").read_text(encoding="utf-8"))
+        self.assertFalse(summary["complete"])
+        self.assertIn("edited files", summary["noVerdict"]["gpt"])
+        self.assertIn("rate limit", summary["noVerdict"]["grok"])
+
+        ev2 = self._evidence("ev2", {"hang.txt": "openai/gpt-5"})
+        c2 = self.root / "council2"
+        c2.mkdir()
+        (c2 / "brief.md").write_text("# Timeout test\n\nScore it.\n", encoding="utf-8")
+        rt = self._run("score", str(c2), "0", str(ev2), "--judges", "openai/gpt-5", "--timeout", "500ms")
+        self.assertEqual(rt.returncode, 0, rt.stderr)
+        s2 = json.loads((c2 / "round-0" / "score" / "summary.json").read_text(encoding="utf-8"))
+        self.assertIn("timeout", s2["noVerdict"]["openai--gpt-5"])
+
+    def test_opencode_validation_fail_fast_unknown_judge_manual_specs_and_variant(self):
+        ev = self._evidence("ev", {"scores.json": {"all": {"clarity": 8, "layout": 8, "overall": 8}}})
+        r0 = self._run(
+            "score", str(self.council), "0", str(ev),
+            "--judges", "gpt=openai/gpt-5,gemini=google/gemini-2.5-pro", "--criteria", "clarity,layout",
+        )
+        self.assertEqual(r0.returncode, 0, r0.stderr)
+
+        unknown = self._run("score", str(self.council), "1", str(ev), "--judges", "gpt,stranger")
+        self.assertNotEqual(unknown.returncode, 0)
+        self.assertIn("Judge outside the original council", unknown.stderr)
+
+        bad_manual_eq = self._run(
+            "score", str(self.council), "1", str(ev),
+            "--judges", "gpt=openai/gpt-5,gemini", "--manual",
+        )
+        self.assertEqual(bad_manual_eq.returncode, 2)
+        self.assertIn("plain name", bad_manual_eq.stderr)
+
+        bad_manual_slash = self._run(
+            "score", str(self.council), "1", str(ev),
+            "--judges", "openai/gpt-5,gemini", "--manual",
+        )
+        self.assertEqual(bad_manual_slash.returncode, 2)
+        self.assertIn("plain name", bad_manual_slash.stderr)
+
+        no_variant_script = self.root / "fake-opencode-novariant.mjs"
+        no_variant_script.write_text(
+            FAKE_OPENCODE_JS.replace("--variant <v>  ", ""),
+            encoding="utf-8",
+        )
+        if os.name == "nt":
+            no_variant_bin = self.root / "fake-opencode-novariant.cmd"
+            no_variant_bin.write_text(f'@echo off\r\nnode "{no_variant_script}" %*\r\n', encoding="utf-8")
+        else:
+            no_variant_bin = self.root / "fake-opencode-novariant"
+            no_variant_bin.write_text(f'#!/usr/bin/env sh\nexec node "{no_variant_script}" "$@"\n', encoding="utf-8")
+            no_variant_bin.chmod(0o755)
+
+        c3 = self.root / "council3"
+        c3.mkdir()
+        (c3 / "brief.md").write_text("# Variant test\n\nScore it.\n", encoding="utf-8")
+        bad_var = self._run(
+            "score", str(c3), "0", str(ev),
+            "--judges", "gpt=openai/gpt-5", "--variant", "high",
+            opencode_bin=str(no_variant_bin),
+        )
+        self.assertEqual(bad_var.returncode, 2)
+        self.assertIn("does not support --variant", bad_var.stderr)
+
+        ok_none = self._run(
+            "score", str(c3), "0", str(ev),
+            "--judges", "gpt=openai/gpt-5", "--variant", "none",
+            opencode_bin=str(no_variant_bin),
+        )
+        self.assertEqual(ok_none.returncode, 0, ok_none.stderr)
+
+        c4 = self.root / "council4"
+        c4.mkdir()
+        (c4 / "brief.md").write_text("# Manual retry test\n\nScore it.\n", encoding="utf-8")
+        m0 = self._run("score", str(c4), "0", str(ev), "--judges", "alpha,beta", "--manual")
+        self.assertEqual(m0.returncode, 0, m0.stderr)
+        m_drift = self._run("score", str(c4), "0", str(ev), "--judges", "alpha=openai/gpt-5")
+        self.assertNotEqual(m_drift.returncode, 0)
+        self.assertIn("changed", m_drift.stderr.lower())
 
 
 if __name__ == "__main__":

@@ -189,7 +189,8 @@ class TestValidateHorus(unittest.TestCase):
         self.assertTrue((refs / "ui-cheatsheet.md").exists())
         self.assertTrue((refs / "performance-cheatsheet.md").exists())
         playbooks = sorted(p.name for p in refs.iterdir() if p.is_dir() and (p / "SKILL.md").exists())
-        self.assertEqual(len(playbooks), 23, f"Expected 23 design-engineering playbooks, got {len(playbooks)}")
+        self.assertEqual(len(playbooks), 24, f"Expected 24 design-engineering playbooks, got {len(playbooks)}")
+        self.assertIn("design-hillclimb", playbooks)
         self.assertIn("stageshow", playbooks)
         self.assertTrue((refs / "stageshow" / "kit" / "act.ts").exists())
         self.assertTrue((refs / "stageshow" / "scripts" / "film.mjs").exists())
@@ -282,7 +283,7 @@ class TestValidateHorus(unittest.TestCase):
         self.assertIn("Parallel-first execution", agents_md)
         self.assertIn("4-Layer Memory", agents_md)
         horus_md = (REPO_ROOT / ".opencode" / "agents" / "horus.md").read_text(encoding="utf-8")
-        self.assertIn("v0.11.2", horus_md)
+        self.assertIn(f"v{(REPO_ROOT / 'VERSION').read_text(encoding='utf-8').strip()}", horus_md)
         self.assertIn("Parallel-first discovery", horus_md)
         self.assertIn("horus-memory", horus_md)
         reviewer_md = (REPO_ROOT / ".opencode" / "agents" / "reviewer.md").read_text(encoding="utf-8")
@@ -318,7 +319,7 @@ class TestValidateHorus(unittest.TestCase):
             self.assertIn("HORUS VALIDATION PASSED (antigravity/project)", r1.stdout)
             self.assertTrue((proj / "GEMINI.md").exists())
             self.assertTrue((proj / ".agents" / "rules" / "horus.md").exists())
-            self.assertEqual(len(list((proj / ".agents" / "workflows").glob("*.md"))), 26)
+            self.assertEqual(len(list((proj / ".agents" / "workflows").glob("*.md"))), 28)
             mcp = json.loads((proj / ".agents" / "mcp_config.json").read_text(encoding="utf-8"))
             self.assertIn("horus-context-mode", mcp["mcpServers"])
 
@@ -1218,6 +1219,124 @@ class TestHorusTodo(unittest.TestCase):
         self.assertEqual(len(all_skills), 49)
         total_chars = sum(len(yaml.safe_load(s.read_text(encoding="utf-8")[4:s.read_text(encoding="utf-8").index("\n---\n", 4)])["description"]) for s in all_skills)
         self.assertLessEqual(total_chars, 5200, f"Catalog exceeded 5200c: {total_chars}")
+
+    def test_v0120_design_hillclimb_integration_zero_bloat(self) -> None:
+        """Verify design-hillclimb merged into design-engineering (zero bloat, OpenCode Desktop App native, /hillclimb, tri-harness)."""
+        self.assertFalse((REPO_ROOT / ".opencode" / "skills" / "design-hillclimb").exists())
+        hc = REPO_ROOT / ".opencode" / "skills" / "design-engineering" / "references" / "design-hillclimb"
+        for rel in (
+            "SKILL.md",
+            "LICENSE",
+            "scripts/council.mjs",
+            "assets/brief-template.md",
+            "assets/compare-template.md",
+            "references/council-operations.md",
+            "references/reporting.md",
+            "references/behavior-pass.md",
+        ):
+            self.assertTrue((hc / rel).is_file(), f"Missing design-hillclimb file: {rel}")
+
+        skill_txt = (hc / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("question", skill_txt)
+        self.assertIn("opencode models", skill_txt)
+        self.assertIn("horus-browser", skill_txt)
+        self.assertIn("webapp-testing", skill_txt)
+        self.assertNotIn("AskUserQuestion", skill_txt)
+
+        cmd_file = REPO_ROOT / ".opencode" / "commands" / "hillclimb.md"
+        self.assertTrue(cmd_file.is_file())
+        cmd_txt = cmd_file.read_text(encoding="utf-8")
+        self.assertIn("question", cmd_txt)
+        self.assertIn("council.mjs", cmd_txt)
+
+        self.assertIn("/.hillclimb/", (REPO_ROOT / ".gitignore").read_text(encoding="utf-8"))
+        self.assertIn("/hillclimb", (REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8"))
+        self.assertIn("design-hillclimb", (REPO_ROOT / "SKILLS.md").read_text(encoding="utf-8"))
+        self.assertIn("Design Hillclimb", (REPO_ROOT / ".opencode" / "commands" / "design.md").read_text(encoding="utf-8"))
+
+        import re as _re
+        all_skills = sorted((REPO_ROOT / ".opencode" / "skills").glob("*/SKILL.md"))
+        self.assertEqual(len(all_skills), 49)
+        total_chars = 0
+        for sd in all_skills:
+            fm = _re.split(r"\r?\n---\r?\n", sd.read_text(encoding="utf-8")[4:], maxsplit=1)[0]
+            dm = _re.search(r"^description:\s*(.+)$", fm, _re.M)
+            self.assertIsNotNone(dm)
+            total_chars += len(dm.group(1).strip().strip('"').strip("'"))
+        self.assertLessEqual(total_chars, 5200, f"Catalog exceeded 5200c: {total_chars}")
+
+        with tempfile.TemporaryDirectory() as td:
+            proj = Path(td)
+            for harness in ("antigravity", "dsh"):
+                r = run_py(REPO_ROOT / "scripts" / "install_harness.py", "--harness", harness, "--mode", "project", "--target-dir", str(proj))
+                self.assertEqual(r.returncode, 0, r.stderr)
+            ag_wf = (proj / ".agents" / "workflows" / "hillclimb.md").read_text(encoding="utf-8")
+            self.assertNotIn(".opencode/", ag_wf)
+            self.assertIn(".agents/skills/design-engineering/references/design-hillclimb/scripts/council.mjs", ag_wf)
+            dsh_cmd = (proj / ".dsh" / "commands" / "hillclimb.md").read_text(encoding="utf-8")
+            self.assertNotIn(".opencode/", dsh_cmd)
+            self.assertIn("skills/design-engineering/references/design-hillclimb/scripts/council.mjs", dsh_cmd)
+
+    def test_v0120_prompt_enhancer_always_on_all_harnesses(self) -> None:
+        """Verify bilingual AR/EN Prompt Enhancer is default always-on on every message in Horus, zero catalog bloat, and tri-harness propagated."""
+        self.assertFalse((REPO_ROOT / ".opencode" / "skills" / "prompt-enhancer-ar-en").exists())
+        ref = REPO_ROOT / ".opencode" / "skills" / "brainstorming" / "references" / "prompt-enhancer-ar-en.md"
+        self.assertTrue(ref.is_file())
+        ref_txt = ref.read_text(encoding="utf-8")
+        for marker in (
+            "Show Enhanced Prompt & Execute",
+            "Prompt-Only Mode",
+            "<input>...</input>",
+            "[LIKE THIS]",
+            "أهم التحسينات:",
+            "افتراضات / خانات تحتاج تعبئة:",
+            "question",
+        ):
+            self.assertIn(marker, ref_txt)
+
+        cmd_file = REPO_ROOT / ".opencode" / "commands" / "enhance.md"
+        self.assertTrue(cmd_file.is_file())
+        cmd_txt = cmd_file.read_text(encoding="utf-8")
+        self.assertIn("Prompt-Only Mode", cmd_txt)
+        self.assertIn("prompt-enhancer-ar-en.md", cmd_txt)
+
+        agents_md = (REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        horus_md = (REPO_ROOT / ".opencode" / "agents" / "horus.md").read_text(encoding="utf-8")
+        self.assertIn("Always-On Prompt Enhancer (AR/EN — Every User Message", agents_md)
+        self.assertIn("Show Enhanced Prompt & Execute", agents_md)
+        self.assertIn("Always-On Prompt Enhancer (AR/EN — Every User Message)", horus_md)
+        self.assertIn("Primary-Agent Scope", agents_md)
+
+        # Catalog stays strictly 49 skills and <= 5200 chars
+        yaml = require_yaml(self)
+        all_skills = sorted((REPO_ROOT / ".opencode" / "skills").glob("*/SKILL.md"))
+        self.assertEqual(len(all_skills), 49)
+        total_chars = sum(
+            len(yaml.safe_load(s.read_text(encoding="utf-8")[4:s.read_text(encoding="utf-8").index("\n---\n", 4)])["description"])
+            for s in all_skills
+        )
+        self.assertLessEqual(total_chars, 5200, f"Catalog exceeded 5200c: {total_chars}")
+
+        # Propagates to Antigravity rules/horus.md, DSH AGENTS.md, and rewrites /enhance paths cleanly even in minimal profile
+        with tempfile.TemporaryDirectory() as td:
+            proj = Path(td)
+            for harness in ("antigravity", "dsh"):
+                r = run_py(
+                    REPO_ROOT / "scripts" / "install_harness.py",
+                    "--harness", harness, "--mode", "project", "--profile", "minimal",
+                    "--target-dir", str(proj),
+                )
+                self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("Always-On Prompt Enhancer (AR/EN — Every User Message", (proj / "AGENTS.md").read_text(encoding="utf-8"))
+            self.assertIn("Always-On Prompt Enhancer (AR/EN — Every User Message", (proj / ".agents" / "rules" / "horus.md").read_text(encoding="utf-8"))
+            ag_enh = (proj / ".agents" / "workflows" / "enhance.md").read_text(encoding="utf-8")
+            self.assertNotIn(".opencode/", ag_enh)
+            self.assertIn(".agents/skills/brainstorming/references/prompt-enhancer-ar-en.md", ag_enh)
+            dsh_enh = (proj / ".dsh" / "commands" / "enhance.md").read_text(encoding="utf-8")
+            self.assertNotIn(".opencode/", dsh_enh)
+            self.assertIn("skills/brainstorming/references/prompt-enhancer-ar-en.md", dsh_enh)
+            self.assertTrue((proj / ".agents" / "skills" / "brainstorming" / "references" / "prompt-enhancer-ar-en.md").is_file())
+            self.assertTrue((proj / "skills" / "brainstorming" / "references" / "prompt-enhancer-ar-en.md").is_file())
 
 if __name__ == "__main__":
     unittest.main()

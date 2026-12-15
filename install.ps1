@@ -13,6 +13,11 @@ param(
 
 $ErrorActionPreference = "Stop"
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$HorusVersion = if (Test-Path (Join-Path $ScriptDir "VERSION")) {
+  (Get-Content -TotalCount 1 (Join-Path $ScriptDir "VERSION")).Trim()
+} else {
+  "0.12.0"
+}
 
 function Copy-JsoncAsStrictJson {
   param(
@@ -157,7 +162,7 @@ if ($Harness -eq "opencode" -or $Harness -eq "all") {
   if ($Mode -eq "global" -and $havePython) {
     python (Join-Path $ScriptDir "scripts/install_harness.py") --harness opencode-global --mode global --target-dir $Base
   }
-  Write-Host "Installed Horus v0.11.2 ($Mode) to $Base"
+  Write-Host "Installed Horus v$HorusVersion ($Mode) to $Base"
 
   if (Get-Command python -ErrorAction SilentlyContinue) {
     python (Join-Path $Cfg "scripts/validate_horus.py") --harness opencode

@@ -147,6 +147,9 @@ class BumpVersionCase(unittest.TestCase):
             encoding="utf-8")
         (self.root / "CHANGELOG.md").write_text(
             "## [Unreleased]\n\n## [0.11.2] - 2026-12-05\n", encoding="utf-8")
+        (self.root / ".opencode" / "agents").mkdir(parents=True)
+        self.agent_path = self.root / ".opencode" / "agents" / "horus.md"
+        self.agent_path.write_text("You are **Horus Super Agent (v0.11.2)**.\n", encoding="utf-8")
 
     def tearDown(self) -> None:
         self.tmp.cleanup()
@@ -158,8 +161,13 @@ class BumpVersionCase(unittest.TestCase):
         self.assertEqual(self.bump.check_consistency(self.root), [])
         changelog = (self.root / "CHANGELOG.md").read_text(encoding="utf-8")
         self.assertIn("## [0.12.0] - ", changelog)
+        self.assertIn("v0.12.0", self.agent_path.read_text(encoding="utf-8"))
         (self.root / "VERSION").write_text("9.9.9\n", encoding="utf-8")
         self.assertTrue(self.bump.check_consistency(self.root))
+        (self.root / "VERSION").write_text("0.12.0\n", encoding="utf-8")
+        self.agent_path.write_text("You are **Horus Super Agent (v0.11.2)**.\n", encoding="utf-8")
+        problems = self.bump.check_consistency(self.root)
+        self.assertTrue(any("still names v0.11.2" in p for p in problems), problems)
 
 
 class CiConfigCase(unittest.TestCase):

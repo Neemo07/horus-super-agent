@@ -31,7 +31,7 @@ Horus بيخلي الأعطال دي صعبة بنيوياً — على **OpenCo
 | فحوصات لا تثبت شيئاً | الأوامر الفارغة مرفوضة، و`accept:` بينسخ الأمر، ومهام `[T3]` محتاجة فرضية وفحصين مختلفين ناجحين |
 | انحراف وتضخم السياق | مكدس من 4 طبقات: رسم AST بـ `graphify` + صندوق FTS5 بـ `horus-context-mode` + ويكي `horus-memory` + `HANDOFF.md` |
 | تصادم تحرير متوازي | كل مهمة في الموجة بتعلن `OWNED_FILES`؛ والتنفيذ المتزامن لمجموعات ملفات منفصلة تماماً فقط |
-| تضخم كتالوج السكيلز | سقف آلي صارم بيفرضه `validate_horus.py`: كل وصف سكيلز ≤ 150 حرف (`5,139` حرف إجمالاً عبر 49 سكيلز)، **0** تكرار في الأدلة الفرعية |
+| تضخم كتالوج السكيلز | سقف آلي صارم بيفرضه `validate_horus.py`: كل وصف سكيلز ≤ 150 حرف (`5,137` حرف إجمالاً عبر 49 سكيلز)، **0** تكرار في الأدلة الفرعية |
 | مجاملة في المراجعة الذاتية | مراجع للقراءة فقط بيشغّل لينترات واختبارات حتمية (`mypy`, `ruff`, `bandit`, `semgrep`, `pytest`, `tsc`, `playwright`) وبيرجع `PASS`/`FAIL` بدليل `file:line` |
 
 ## المعمارية ومحرك التنفيذ
@@ -94,13 +94,13 @@ bash install.sh global --harness all --apply-dsh-profiles
 | `re-analyst` | تحليل ثنائيات Ghidra/IDA إلى مواصفات مؤرضة بـ VA/RVA (للقراءة فقط) | لا |
 | `reviewer` | تدقيق عدائي: مواصفات وأمن وسلامة ذاكرة وABI وأقفال ملفات ومحققات حتمية (للقراءة فقط) | لا |
 
-## الأوامر (26)
+## الأوامر (28)
 
-منها: `/horus-init` (معالج الانطلاق)، `/horus-status`، `/horus-resume` (استرداد بعد الانضغاط)، `/horus-review`، `/rigor`، `/vibe`، `/graphify`، `/browser`، `/re` (الهندسة العكسية الموحدة)، `/diagnose`، `/humanize`، `/deslop`، `/figma`، `/diagram`، `/ocr-review`، `/modernize`، `/portfolio`، `/reach`، `/horus-context`، `/horus-memory`، `/horus-foundry`، `/horus-todo`، `/design`، `/craft`، `/partner`، `/security`. التفاصيل الكاملة بالجدول في الـ README الإنجليزي.
+منها: `/horus-init` (معالج الانطلاق)، `/horus-status`، `/horus-resume` (استرداد بعد الانضغاط)، `/horus-review`، `/rigor`، `/vibe`، `/graphify`، `/browser`، `/re` (الهندسة العكسية الموحدة)، `/diagnose`، `/humanize`، `/deslop`، `/figma`، `/diagram`، `/ocr-review`، `/modernize`، `/portfolio`، `/reach`، `/horus-context`، `/horus-memory`، `/horus-foundry`، `/horus-todo`، `/design`، `/hillclimb`، `/enhance`، `/craft`، `/partner`، `/security`. التفاصيل الكاملة بالجدول في الـ README الإنجليزي.
 
 ## الـ 49 سكيلز
 
-49 سكيلز عليا بميزانية وصف صارمة (≤ 150 حرفاً لكل وصف، `5,139` حرف إجمالاً — يتحقق منها `validate_horus.py` وتحرسها `scripts/gen_skills_index.py --check` في الـ CI). المجموعات الثقيلة بتستخدم الإفصاح التدريجي فلا يُحمّل إلا المرجع الدقيق المطلوب. المصدر الكامل للمصدر العلوي لكل سكيلز في [SKILLS.md](SKILLS.md).
+49 سكيلز عليا بميزانية وصف صارمة (≤ 150 حرفاً لكل وصف، `5,137` حرف إجمالاً — يتحقق منها `validate_horus.py` وتحرسها `scripts/gen_skills_index.py --check` في الـ CI). المجموعات الثقيلة بتستخدم الإفصاح التدريجي فلا يُحمّل إلا المرجع الدقيق المطلوب. المصدر الكامل للمصدر العلوي لكل سكيلز في [SKILLS.md](SKILLS.md).
 
 ## الأدوات والتحقق
 

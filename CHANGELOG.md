@@ -1,15 +1,23 @@
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-15
+
 ### Fixed
 - Proof-command tests broke on machines whose Python path contains a space (e.g. `C:\Users\<Name With Spaces>\...`): the `--run` strings embedded `sys.executable` unquoted, so `plan.py`'s shell execution split the path and every evidence-gated test failed. Tests now quote the executable; verified on Python 3.15/Windows.
 - CI matrix widened to Python 3.10–3.15 (was 3.10–3.12) and test/lint dependencies pinned (`pyyaml==6.0.4`, `ruff==0.17.6`) so results are reproducible.
+- The `/hillclimb` council tests aborted on Windows with `Assertion failed: ncrypto::CSPRNG(nullptr, 0)`. Node 24 needs `SystemRoot` to initialise its CSPRNG, and the test sandbox passed only `PATH`/`HOME`/`USERPROFILE` to prove `OPENCODE_CONFIG` is stripped. The sandbox now forwards that one variable; the strip assertion is unchanged.
+
+### Changed
+- **Version strings single-sourced.** `bump_version.py` now also rewrites `.opencode/agents/horus.md` and fails `--check` when it lags `VERSION`, and `install.ps1` / `install.sh` read `VERSION` for their "Installed Horus vX" banner instead of hardcoding it. Three release-time edit sites are gone.
 
 ### Added
+- **Always-On Prompt Enhancer (AR/EN) + `/enhance` (zero catalog bloat, 49 skills = `5,137` / `5,200` chars, 28 commands):** Default every-message bilingual Arabic/English prompt enhancement wired into primary `horus` (`.opencode/agents/horus.md`) and `AGENTS.md` (propagated automatically to OpenCode, Antigravity `rules/horus.md`, and DSH `AGENTS.md` across all 4 install profiles via `brainstorming/references/prompt-enhancer-ar-en.md`). Shows the upgraded copy-ready English prompt block + brief improvements/assumptions in the user's language and executes immediately; supports Prompt-Only Mode via `/enhance` or explicit prompt-writing requests without executing inner tasks, while keeping specialist subagents on strict Dispatch/Result Envelopes.
+- **`design-hillclimb` + `/hillclimb` (zero-bloat Playbook #24 in `design-engineering`, 49 skills = `5,137` / `5,200` chars, 28 commands):** Blind multi-model screenshot council for UI reviews and reversible hillclimbing (`amElnagdy/design-hillclimb`, MIT), upgraded for full OpenCode Desktop App compatibility: native `opencode run` judge engine (`--judges alias=provider/model`, `--variant high`, `--archived` to keep Desktop App session lists clean, inline read-only `OPENCODE_CONFIG_CONTENT` with `instructions: []`, `horus-context-mode` MCP disabled, explicit read-only tool denies, and post-run `git status --porcelain` tamper checks), native OpenCode `question` polls, `horus-browser`/`webapp-testing` capture bridge, expanded tri-harness `delegate-skills` discovery, `--manual` fallback, and cross-platform fixes (BOM-safe JSON/brief parsing, OS-neutral capture fingerprints, hook/GPG-safe git prep, timeout process-tree cleanup).
 - `SECURITY.md` (supported versions + private vulnerability reporting via GitHub Security Advisories).
 - `.github/dependabot.yml` (GitHub Actions + context-mode npm), issue templates (bug/feature), and a PR template with the proof checklist.
 - `README.ar.md` — Arabic mirror of the main README.
 - `scripts/gen_skills_index.py --check` in CI: guards README skill count / description-char claims against drift from the tree.
-- `scripts/benchmark_catalog.py` + `docs/BENCHMARKS.md`: measured catalog numbers (49 skills, 5,139 description chars verified) regenerated on demand.
+- `scripts/benchmark_catalog.py` + `docs/BENCHMARKS.md`: measured catalog numbers (49 skills, 5,137 description chars verified) regenerated on demand.
 - `scripts/doctor.py`: PASS/WARN/FAIL diagnostics (Python/Node/git, harness layouts project+global, manifest/profile sanity, context-mode entries, optional tools) with exact fix hints and `--json` output.
 - Install profiles (`-Profile` / `--profile`: `full` default, `minimal`, `web`, `systems`) filtering skills only; agents/commands/context-mode always install in full. Manifest now records `profile`, `harness`, `mode`, `installed_at`; validator enforces known profiles + core-skill presence per profile.
 - `VERSION` file as the single version source of truth (read by `install_harness.py` with an embedded fallback) + `scripts/bump_version.py` (`--check` drift guard in CI, `--new-version` to bump VERSION/code/CHANGELOG consistently).

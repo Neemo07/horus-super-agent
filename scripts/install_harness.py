@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Multi-harness standalone & project adapter installer for Horus Super Agent v0.11.2.
+Multi-harness standalone & project adapter installer for Horus Super Agent v0.12.0.
 
 Ensures every skill, command/workflow, agent brief, plugin/hook reference, and script
 (`plan.py`, `horus_todo.py`, `horus_foundry.py`, `validate_horus.py`, `context-mode`)
@@ -33,7 +33,7 @@ def _load_version() -> str:
             continue
         if text:
             return text.splitlines()[0].strip()
-    return "0.11.2"  # fallback for installed copies (bump_version.py keeps this in sync)
+    return "0.12.0"  # fallback for installed copies (bump_version.py keeps this in sync)
 
 
 VERSION = _load_version()

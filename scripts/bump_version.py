@@ -3,9 +3,11 @@
 
 The repo-root VERSION file is the source of truth. This script:
   --check          verify VERSION == install_harness.py fallback/docstring
-                   == newest CHANGELOG release heading; exit 1 on drift.
+                   == .opencode/agents/horus.md == newest CHANGELOG release
+                   heading; exit 1 on drift.
   --new-version X  apply a bump: VERSION file, install_harness.py fallback
-                   constant + docstring, and a fresh dated CHANGELOG heading
+                   constant + docstring, horus.md version strings, and a
+                   fresh dated CHANGELOG heading
                    under [Unreleased]. Does NOT commit or tag — the
                    maintainer still cuts the release.
 
@@ -62,6 +64,15 @@ def check_consistency(root: Path = ROOT) -> list[str]:
     elif headings[0] != version:
         problems.append(f"CHANGELOG newest release is {headings[0]}, VERSION says {version} "
                         "(expected before release cut: newest heading may lag — bump before tagging)")
+
+    agent_path = root / ".opencode" / "agents" / "horus.md"
+    if agent_path.exists():
+        agent = agent_path.read_text(encoding="utf-8")
+        if f"v{version}" not in agent:
+            problems.append(f".opencode/agents/horus.md never names v{version}")
+        stale = sorted({v for v in re.findall(r"\bv(\d+\.\d+\.\d+)\b", agent) if v != version})
+        for v in stale:
+            problems.append(f".opencode/agents/horus.md still names v{v}, VERSION says {version}")
     return problems
 
 
@@ -77,6 +88,12 @@ def apply_bump(root: Path, new_version: str) -> None:
                      f'return "{new_version}"  # fallback', harness, count=1)
     harness = harness.replace(f"Horus Super Agent v{old}.", f"Horus Super Agent v{new_version}.", 1)
     harness_path.write_text(harness, encoding="utf-8")
+
+    agent_path = root / ".opencode" / "agents" / "horus.md"
+    if agent_path.exists():
+        agent = agent_path.read_text(encoding="utf-8")
+        agent = re.sub(rf"\bv{re.escape(old)}\b", f"v{new_version}", agent)
+        agent_path.write_text(agent, encoding="utf-8")
 
     changelog_path = root / "CHANGELOG.md"
     changelog = changelog_path.read_text(encoding="utf-8")

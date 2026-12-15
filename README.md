@@ -13,7 +13,7 @@ Specs before code · File-locked parallel subagents · Mechanical proof-gated ta
 [![Harnesses](https://img.shields.io/badge/Harnesses-OpenCode%20%7C%20Antigravity%20%7C%20DSH-6e56cf?style=flat-square)](#standalone-global-install-recommended--works-for-every-app)
 [![Skills](https://img.shields.io/badge/skills-49%20zero--bloat-3b82f6?style=flat-square)](SKILLS.md)
 [![Agents](https://img.shields.io/badge/agents-1%20orchestrator%20%2B%206%20specialists-8b5cf6?style=flat-square)](#the-7-agents)
-[![Commands](https://img.shields.io/badge/commands-26%20workflows-06b6d4?style=flat-square)](#slash-commands--workflows)
+[![Commands](https://img.shields.io/badge/commands-28%20workflows-06b6d4?style=flat-square)](#slash-commands--workflows)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey?style=flat-square)](#installation)
 [![License](https://img.shields.io/badge/license-MIT-22c55e?style=flat-square)](LICENSE)
 
@@ -74,7 +74,7 @@ Horus makes those failure modes structurally hard — across **OpenCode (V1/V2)*
 | **Checks that prove nothing** | No-op commands are refused, a backticked `accept:` pins the command, and `[T3]` tasks need a hypothesis plus two different passing checks (`autonomous-critical-thinking`) |
 | **Context window drift & bloat** | 4-layer stack: `graphify` AST queries + `horus-context-mode` SQLite FTS5 sandbox + `horus-memory` wiki + `HANDOFF.md` |
 | **Parallel edit collisions** | Every wave task declares `OWNED_FILES`; only strictly disjoint file sets execute concurrently |
-| **Skill catalog bloat & overlap** | Hard mechanical cap enforced by `validate_horus.py`: every skill description ≤ 150 chars (`5,139` chars total across 49 skills), **0** duplicate sub-playbooks |
+| **Skill catalog bloat & overlap** | Hard mechanical cap enforced by `validate_horus.py`: every skill description ≤ 150 chars (`5,137` chars total across 49 skills), **0** duplicate sub-playbooks |
 | **Sycophantic self-review** | Read-only `reviewer` runs deterministic linters/typecheckers/tests (`mypy`, `ruff`, `bandit`, `semgrep`, `pytest`, `tsc`, `playwright`) and returns `PASS`/`FAIL` with `file:line` evidence |
 | **Bureaucratic friction on simple tasks** | Smart autonomy executes clear, scoped existing-repo tasks directly and reserves interactive polls for greenfield kickoffs, architectural forks, and destructive actions |
 
@@ -254,7 +254,9 @@ Available as `/command` in OpenCode, `.agents/workflows/` in Antigravity, and `.
 | `/horus-memory` | Cross-session/cross-project `ai-memory` wiki retrieval, durable pages, handoffs, inbox & lint |
 | `/horus-foundry` | Launch, dry-run, or inspect Linear-orchestrated parallel background worktree workers |
 | `/horus-todo` | Git-tracked `.todo.md` checklist, 1-click AI Requirement Analysis, `plan.py` promote, or live sidebar |
-| `/design` | Design Engineering 23-playbook suite (animations, gestures, `break-ui`, Stageshow faux-product-UI, Swift) |
+| `/design` | Design Engineering 24-playbook suite (animations, gestures, `break-ui`, Stageshow, Design Hillclimb, Swift) |
+| `/hillclimb` | Blind multi-model screenshot council review & reversible UI hillclimb (OpenCode Desktop App native, `delegate-skills`, or `--manual`) |
+| `/enhance` | Bilingual AR/EN Prompt Enhancer in Prompt-Only Mode (copy-ready English prompt without executing; also always-on by default in `horus` on every message) |
 | `/craft` | Engineering Craft 18-playbook suite (deep modules, domain modeling, wayfinder, PR/triage/retro, bug diagnosis) |
 | `/partner` | Senior Engineering Partner: `AUDIT:` report-first audit, Tier 0–2 rigor ladder, Cloud/K8s/Terraform/SRE/DR & toolchains |
 | `/security` | Defensive AppSec, OWASP/API/Auth/RLS, C/C++ mitigations & CI/CD supply-chain hardening audit |
@@ -263,7 +265,7 @@ Available as `/command` in OpenCode, `.agents/workflows/` in Antigravity, and `.
 
 ## The 49 Skills
 
-All 49 top-level skills enforce a strict **≤ 150-character description budget** (`5,139` chars total, `0` overlapping sub-playbooks). Heavy suites use **progressive disclosure** so only the exact reference handbook needed is ever loaded into context. Full upstream provenance lives in [SKILLS.md](SKILLS.md).
+All 49 top-level skills enforce a strict **≤ 150-character description budget** (`5,137` chars total, `0` overlapping sub-playbooks). Heavy suites use **progressive disclosure** so only the exact reference handbook needed is ever loaded into context. Full upstream provenance lives in [SKILLS.md](SKILLS.md).
 
 <details>
 <summary><b>Orchestration, Memory, Reach, Security & Systems (18 skills)</b></summary>
@@ -322,7 +324,7 @@ Templates (`PRD`, `IMPLEMENTATION_PLAN`, `AGENTS` EN/AR) and bilingual handbooks
 | `vercel-react-best-practices` | Full v1.0.0 React/Next.js waterfall & bundle optimization (70 rules) |
 | `supabase-postgres-best-practices` | Full v1.1.1 schema, RLS, indexing, locking & connection management (31 rules) |
 | `frontend-design` | Distinctive, non-generic visual direction & typography |
-| `design-engineering` | 23 Design Engineering playbooks (motion, choreography, gestures, `break-ui`, Stageshow faux-product-UI kit, Swift) + 2 cheatsheets |
+| `design-engineering` | 24 Design Engineering playbooks (motion, choreography, gestures, `break-ui`, Stageshow kit, `design-hillclimb` multi-model council, Swift) + 2 cheatsheets |
 | `webapp-testing` | Real-browser Playwright verification, screenshots, console & assertion gates |
 | `mcp-builder` | Building high-quality TypeScript & Python MCP servers |
 | `pdf` / `docx` / `xlsx` / `pptx` | Full document, spreadsheet, presentation & PDF engineering + validation scripts |
@@ -411,7 +413,7 @@ horus-super-agent/
 │  └─ horus-hero.jpg               # README hero banner
 ├─ .opencode/                      # Single canonical source of truth
 │  ├─ agents/                      # horus + 6 specialist subagents
-│  ├─ commands/                    # 26 slash commands / workflows
+│  ├─ commands/                    # 28 slash commands / workflows
 │  ├─ dashboard/                   # Multi-project local portfolio console (Node 22+, zero deps)
 │  ├─ context-mode/                # Horus Context Mode SQLite FTS5 MCP server + dashboard
 │  └─ skills/                      # 49 zero-bloat skills (progressive-disclosure hubs)

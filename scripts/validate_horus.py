@@ -49,11 +49,13 @@ REQUIRED_COMMANDS = [
     "browser.md",
     "re.md",
     "diagnose.md",
+    "enhance.md",
     "humanize.md",
     "figma.md",
     "diagram.md",
     "deslop.md",
     "design.md",
+    "hillclimb.md",
     "craft.md",
     "partner.md",
     "security.md",
@@ -393,6 +395,17 @@ def check_skill_resources(skills_dir: Path, fail, installed: set[str] | None = N
         for gref in REQUIRED_GRAPHIFY_REFS:
             if not (graphify_refs / gref).exists():
                 fail(f"Missing Graphify reference: skills/graphify/references/{gref}")
+
+    if installed is None or "brainstorming" in installed:
+        pe_ref = skills_dir / "brainstorming" / "references" / "prompt-enhancer-ar-en.md"
+        if not pe_ref.exists():
+            fail("Missing Prompt Enhancer reference: skills/brainstorming/references/prompt-enhancer-ar-en.md")
+
+    if installed is None or "design-engineering" in installed:
+        hc_dir = skills_dir / "design-engineering" / "references" / "design-hillclimb"
+        for rel in ("SKILL.md", "scripts/council.mjs", "assets/brief-template.md", "assets/compare-template.md"):
+            if not (hc_dir / rel).exists():
+                fail(f"Missing Design Hillclimb file: skills/design-engineering/references/design-hillclimb/{rel}")
 
 
 def validate_opencode(root: Path, allow_models: bool) -> list[str]:

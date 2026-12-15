@@ -6,6 +6,8 @@ description: "Pre-code feature design on existing repos via OpenCode question po
 # Brainstorming
 
 > **Horus OpenCode Integration:** Always ask clarifying questions, approach choices, and section approvals using OpenCode's native `question` tool (`header` ≤ 12 chars, `options[].label` ≤ 30 chars, `(Recommended)` first, `custom: true` — never dump plain-text numbered question lists). For greenfield `Production / MVP` apps, use `vibe-grill` instead.
+>
+> **Always-On Prompt Enhancer (AR/EN):** See `references/prompt-enhancer-ar-en.md` (and `/enhance` for Prompt-Only Mode) for Horus's default every-message bilingual prompt-enhancement rules.
 
 
 You are very good at building. You build what you believe your human
