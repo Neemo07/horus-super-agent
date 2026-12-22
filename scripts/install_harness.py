@@ -706,6 +706,16 @@ def write_antigravity_rule(repo_root: Path, layout: Layout) -> None:
     write_lf(rules_dir / "horus.md", horus_rule)
 
 
+# Pointer files get the rule itself: a model may never open the file they point to.
+ENHANCER_RULE = (
+    "\n**Always on:** for every message the user types (not subagent dispatches), first show it "
+    "rewritten as a clear English prompt in a code block, name the reply language, note any "
+    "assumptions in the user's language, then carry it out. For coding work include a "
+    '"done when" check. Skip only if the user says "skip enhance". '
+    "Full rules: `AGENTS.md` section 2 of Horus.\n"
+)
+
+
 def wire_antigravity_project(layout: Layout, inventory: dict, force_config: bool) -> None:
     n_skills, n_workflows, n_agents = (len(inventory[k]) for k in ("skills", "commands", "agents"))
     gemini_md = (
@@ -715,6 +725,7 @@ def wire_antigravity_project(layout: Layout, inventory: dict, force_config: bool
         f"- Workflows ({n_workflows} slash commands): `.agents/workflows/`\n"
         f"- Subagent role playbooks ({n_agents}): `.agents/agents/`\n"
         "- Horus Context Mode MCP server: `.agents/context-mode/server.js` (config snippet in `.agents/mcp_config.json`)\n"
+        f"{ENHANCER_RULE}"
     )
     print(write_with_backup(layout.cfg_root / "GEMINI.md", gemini_md, force=force_config))
     print(merge_antigravity_mcp_config(layout.base / "mcp_config.json", layout.ctx_server))
@@ -730,7 +741,8 @@ def wire_antigravity_global(layout: Layout, inventory: dict) -> None:
         f"- Global workflows ({n_workflows}): `{(base / 'workflows').as_posix()}/`\n"
         f"- Global subagent playbooks ({n_agents}): `{(base / 'agents').as_posix()}/`\n"
         f"- Global scripts: `{layout.scripts_root}/`\n"
-        f"- Global Context Mode MCP: `{layout.ctx_server}`"
+        f"- Global Context Mode MCP: `{layout.ctx_server}`\n"
+        f"{ENHANCER_RULE}"
     )
     print(upsert_marked_block(Path.home() / ".gemini" / "GEMINI.md", global_gemini_block))
     print(merge_antigravity_mcp_config(base / "mcp_config.json", layout.ctx_server))
@@ -806,7 +818,8 @@ def wire_dsh_global_rules(layout: Layout, dsh_home: Path, inventory: dict) -> No
         f"- Global subagent playbooks ({n_agents}): `{(base / 'agents').as_posix()}/`\n"
         f"- Global command playbooks ({n_commands}): `{(base / 'commands').as_posix()}/`\n"
         f"- Global scripts: `{layout.scripts_root}/`\n"
-        f"- Global Context Mode MCP: `{layout.ctx_server}` (Cordis patch: `{(base / 'cordis.patch.yml').as_posix()}`)"
+        f"- Global Context Mode MCP: `{layout.ctx_server}` (Cordis patch: `{(base / 'cordis.patch.yml').as_posix()}`)\n"
+        f"{ENHANCER_RULE}"
     )
     print(upsert_marked_block(dsh_home / "AGENTS.md", global_dsh_block))
 

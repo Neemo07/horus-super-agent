@@ -1,5 +1,15 @@
 ## [Unreleased]
 
+### Fixed
+- The prompt enhancer rule is now written into the Antigravity and DeepSeek Harness pointer files, and no longer depends on the session being named `horus`.
+
+### Changed
+- `plan.py` also refuses disguised no-op proofs such as `(true)`, `true && true`, `test 1 = 1`, `node -e 0` and `python -c "pass"`.
+- C++ and TS/JS code-style guides are applied by the engineer and reviewer agents; C++ headers are `.h`.
+
+### Added
+- 18 CheckPickerUpper guides (MIT) under `engineering-craft/references/checkpickerupper/`, run with `/craft <name>`. No new skills, commands or agents.
+
 ## [0.12.0] - 2026-12-15
 
 ### Fixed

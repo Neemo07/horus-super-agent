@@ -1,0 +1,9 @@
+Checks: >
+  -*,bugprone-*,-bugprone-easily-swappable-parameters,
+  modernize-*,-modernize-use-trailing-return-type,
+  performance-*,-performance-enum-size,
+  cppcoreguidelines-owning-memory,cppcoreguidelines-no-malloc,
+  cppcoreguidelines-pro-type-cstyle-cast,cppcoreguidelines-init-variables,
+  readability-braces-around-statements
+WarningsAsErrors: '*'
+HeaderFilterRegex: '.*\.h$'

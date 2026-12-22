@@ -11,3 +11,7 @@ exclude = [
 
 [lint]
 select = ["E9", "F63", "F7", "F82"]
+
+# The bundled GitHub tooling tests use `match`, so they need 3.10 (the CI minimum).
+[per-file-target-version]
+"tests/checkpickerupper/*.py" = "py310"

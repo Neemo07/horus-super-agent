@@ -1,0 +1,248 @@
+
+# Dependency trace
+
+<what-to-do>
+Run the scope gate before searching the repository or naming an issue.
+</what-to-do>
+
+<supporting-info>
+Close the complete capability surface first, then ask what must exist for it
+to be correct, not what can be built first.
+</supporting-info>
+
+## Procedure
+
+<what-to-do>
+### 1. Clarify and lock scope
+
+Read the preceding conversation before choosing the target. Keep the user's
+quantifiers and constraints: “every,” “all,” “full,” “complete,” “proper,” and
+“system-wide” mean capability-complete scope. “What next” inherits the
+established scope and never narrows it to the nearest issue or first runnable
+path.
+
+When the conversation leaves the scope open and the choice would change the
+graph, ask one focused clarification before tracing. Use the host's native
+`question` tool when available; otherwise ask in prose:
+
+```text
+Should this dependency trace cover:
+
+A. the complete capability surface, including everything it uses and
+   everything those dependencies use; or
+B. one bounded vertical slice, such as one input-to-runtime path?
+
+I recommend A when the goal is to make the capability generally possible.
+```
+
+If the conversation already answers the question, state the locked scope and
+continue without asking a redundant question.
+
+Completion criterion: the output records the user's goal, locked scope, and
+the evidence or answer that resolved any scope ambiguity before repository
+exploration begins.
+</what-to-do>
+
+<what-to-do>
+### 2. Freeze the objective inside that scope
+
+State the scope, the user's requested outcome, the complete target surface in that scope, and the invariant that must never be false once it is complete. The work is analysis only.
+
+Completion criterion: the target surface is broad enough to match the locked
+scope, and no issue, task, or implementation path has been selected as the
+target by itself.
+</what-to-do>
+
+<what-to-do>
+### 3. Close the capability graph before ordering it
+
+Start at the complete target surface and inventory every concept it declares,
+reads, writes, owns, produces, consumes, executes, or uses transitively. Check
+all applicable surfaces before ordering anything:
+
+- declaration and authoring;
+- inputs and activation;
+- ownership, grants, and lending;
+- effects and outcomes;
+- tags, attributes, formulas, conditions, facts, and world conditions;
+- costs and cooldowns;
+- lifecycle, removal, spawning, persistence, and networking;
+- verification, content, and tests.
+
+For every discovered concept, recursively expand its direct uses with this
+edge:
+
+```text
+A ──uses──▶ B means A directly relies on B.
+```
+
+Trace downward to discover the graph; present the finished build order upward.
+Do not stop at the first input, runtime, or user-visible path.
+
+Completion criterion: every applicable surface is marked found, intentionally
+not applicable, unresolved, or missing; every found concept has its direct
+uses expanded; and no discovered concept is silently omitted.
+</what-to-do>
+
+<what-to-do>
+### 4. Prove ownership and evidence
+
+For every node, record its domain owner, design source, type or schema,
+producer, consumer, implementation, open issue, or capability gap when the
+repository provides one. Use `unknown after checking` when evidence is absent;
+leave the branch unresolved instead of filling it with a guess.
+
+An issue number, existing implementation, empty catalog, or “ready” label
+proves identity or current state only. It does not prove that the node is a
+dependency or that the current path is correct.
+
+Completion criterion: every node in the capability graph has evidence, an
+explicit unknown, or a documented reason it is not applicable.
+</what-to-do>
+
+<what-to-do>
+### 5. Draw both dependency diagrams
+
+Show the graph before showing the numbered order. Always include both:
+
+1. **Usage diagram:** the complete semantic closure, with `uses` arrows from
+   the requested capability to everything it requires transitively.
+2. **Build diagram:** the correctness order, with `before` arrows from the
+   foundational leaves to higher functionality.
+
+Use labeled nodes and edge labels. If the graph is wide, split it into
+branch diagrams that share the same root; do not replace a branch with prose.
+
+Use this orientation for the build diagram:
+
+```text
+A ──before──▶ B means B cannot be correct without A.
+```
+
+For every edge in either diagram, write the corresponding proof:
+
+```text
+A uses B because {specific semantic requirement}.
+B must follow A because {specific correctness or acceptance consequence}.
+```
+
+Completion criterion: both diagrams contain every graph node, every edge is
+labeled with its direction, and every edge has a proof or is shown as
+unresolved.
+</what-to-do>
+
+<what-to-do>
+### 6. Classify nodes and derive the build order
+
+Label each node as one of:
+
+- **Design contract** — the domain meaning or invariant that must be settled.
+- **Shared shape** — the type, data ownership, or boundary that carries it.
+- **Lower functionality** — the first behavior that makes the contract real.
+- **Higher functionality** — behavior composed from lower functionality.
+
+Resolve a shared design contract before functionality that assumes it.
+Reverse the proven usage dependencies into `before` edges, then topologically
+order the result from:
+
+```text
+leaf design contract → shared shape → lower functionality → higher functionality
+```
+
+Independent branches may sit beside one another. Do not force a sequence
+between nodes that have no edge.
+
+Completion criterion: each node has one classification and owner where known,
+and the order contains every graph node exactly once with no reversed edge.
+</what-to-do>
+
+<what-to-do>
+### 7. Expose false foundations and incidental sequencing
+
+Create separate sections for:
+
+- **False foundations:** paths that compile, demo, or already exist but leave
+  an invalid domain state reachable.
+- **Not dependencies:** work that may be convenient to do earlier but is not
+  required for correctness.
+- **Unresolved:** facts or design decisions that prevent a proven edge.
+
+Treat issue IDs as annotations added after the conceptual graph is complete.
+They must not generate the graph.
+
+Completion criterion: every proposed shortcut is either proved as a real edge,
+listed as incidental sequencing, or rejected as a false foundation.
+</what-to-do>
+
+<what-to-do>
+### 8. Stop at the analysis boundary
+
+A dependency trace ends at analysis. If implementation is explicitly requested in the same instruction, report the completed trace first and keep implementation as a separate phase.
+
+Completion criterion: the final line states whether analysis is complete and
+whether implementation started.
+</what-to-do>
+
+## Ordering guardrails
+
+<what-to-do>
+Order by correctness. Keep capability-complete scope when the user asked for
+it. Cost, existing wiring, issue size, shortest path, first playable result,
+MVP and fastest implementation break no ties unless the user asks for that
+optimization.
+
+Call a semantic edge a dependency only when the upstream concept is actually
+used. Call a build edge a dependency only when its absence makes a downstream
+result incorrect or prevents its acceptance criteria. “It makes later work
+easier” is not enough.
+</what-to-do>
+
+<supporting-info>
+“Lowest leaf” means a node with no unresolved prerequisite. It means neither
+the smallest issue nor the cheapest code change. A route that can demonstrate
+the feature while permitting a forbidden state is not an available route.
+</supporting-info>
+
+## Report
+
+<what-to-do>
+Report in the reply layout the user's instructions set, with no fixed fields, labels or tables of your own. Cover the scope you locked, what each expanded surface directly uses and how you know, why each edge holds, the build order from foundations up, what you ruled out as a dependency, what is unresolved, and that no implementation started. Keep what uses what apart from what must be built first; a small diagram helps when the graph is large.
+</what-to-do>
+
+## Example
+
+<supporting-info>
+For a capability-complete ability trace, the usage diagram must expand beyond
+the key path:
+
+```text
+┌──────────────┐    uses    ┌────────────────┐
+│ Ability      │───────────▶│ GameplayEffect │
+└──────┬───────┘            └───────┬────────┘
+       │ uses                        │ uses
+       ▼                             ├────────▶ Tags / Attributes / Formulas
+┌──────────────┐                     ├────────▶ Conditions / Facts
+│ Grant /      │                     └────────▶ WorldConditions
+│ Lender/Input │
+└──────────────┘
+```
+
+The build diagram is a separate view:
+
+```text
+┌──────────────────────┐  before  ┌──────────────┐
+│ Facts / WorldConditions│───────▶│ Conditions   │
+└──────────────────────┘          └──────┬───────┘
+                                         │ before
+┌──────────────────────┐                 ▼
+│ Tags / Attributes    │────────────▶ GameplayEffects
+└──────────────────────┘                 │ before
+                                         ▼
+                                   Ability execution
+```
+
+A global list assigned to every fighter may make a demo run, but it is a false
+foundation if the invariant says a fighter can use only abilities lent to
+them. The diagrams must show that false foundation separately rather than
+letting it define the target.
+</supporting-info>

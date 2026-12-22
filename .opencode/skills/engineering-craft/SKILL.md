@@ -44,6 +44,9 @@ metadata:
 | Teach a new concept interactively grounded in the current workspace | `teach/SKILL.md` |
 | Turn an open multi-stakeholder decision into a structured questionnaire | `to-questionnaire/SKILL.md` |
 
+### CheckPickerUpper Guides
+Proof-based code and structure review, diff explainers, bug-class elimination, slow tests/CI, goals and GitHub issue work: read `references/checkpickerupper/INDEX.md`.
+
 ## OpenCode & Horus Integration Rules
 - **Interactive Choices:** If invoked via `/craft` without a specific target (and running as primary `horus`), call OpenCode's native **`question` tool** (`header: "Craft"`, concise labels ≤ 30 chars, `custom: true`) to pick the playbook first.
 - **No Duplication:** Use Horus's own `vibe-grill` / `brainstorming` for discovery, `reviewer` + `vibe-critique` for code review, `test-driven-development` for TDD, and `plan.py` for executable proof-gated task tracking — `engineering-craft` complements them without replacing them.

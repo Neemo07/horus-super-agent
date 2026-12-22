@@ -125,6 +125,9 @@ Batch `git diff`, `git status`, `plan.py verify`, and full reads of all modified
 - **UI/GUI Quality:** UI-thread blocking, DPI/scaling bugs, missing error/loading/empty states, contrast/accessibility failures, layout regressions.
 - **Noise/Weakness:** Dead code, speculative abstractions, duplicated logic, swallowed errors, hacky patches.
 
+## Code Style Gate
+For C++ diffs read the `modern-c-mastery` skill → `references/modern-cpp.md`; for TS/JS the `modern-web-guidance` skill → `references/code-style.md`. Report a new outdated construct or unsafe lifetime/type escape as a finding with `file:line`. Do not flag untouched code.
+
 ## Strict Output Format
 ```
 VERDICT: PASS | FAIL

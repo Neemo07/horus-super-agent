@@ -5,7 +5,7 @@ Upgrades every user prompt (Modern Standard Arabic, dialect/عامية, English,
 ## Operating Modes (Default vs. Prompt-Only)
 
 1. **Default Always-On Mode: Show Enhanced Prompt & Execute (Every User Message):**
-   - Runs automatically on **every user message** in the primary `horus` session, including short replies and follow-ups (scale size tightly per Step 4 so short messages never bloat).
+   - Runs automatically on **every user message** in any session the user types into, whatever the agent is called, including short replies and follow-ups (scale size tightly per Step 4 so short messages never bloat).
    - Output the upgraded English prompt inside a copy-ready fenced code block + brief notes in the user's language at the **top** of your reply, then **execute the task immediately** in the same turn.
    - **Primary-agent scope only:** Specialist subagents (`architect`, `c-engineer`, `web-engineer`, `ui-gui-engineer`, `re-analyst`, `reviewer`) receive structured Dispatch Packets from `horus` and return strict Result Envelopes without printing user-facing prompt boxes.
 2. **Prompt-Only Mode (`/enhance` or explicit prompt-writing request):**

@@ -21,7 +21,7 @@ Gates:
     (--run/--file), and --proved / --not-proved on each.
 The gates catch skipped steps; they cannot judge whether a command tests the right thing.
 """
-import argparse, contextlib, fnmatch, hashlib, json, os, re, signal, subprocess, sys, tempfile
+import argparse, ast, contextlib, fnmatch, hashlib, json, os, re, shlex, signal, subprocess, sys, tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -251,6 +251,70 @@ def pinned_command(task):
     return " ".join(m[1].split()) if m else ""
 
 
+def shell_parts(cmd):
+    """[(operator before the segment, words)], or [] when the command cannot be tokenised."""
+    lex = shlex.shlex(cmd.replace("\n", ";"), posix=True, punctuation_chars=True)
+    lex.whitespace_split = True
+    parts, op, words = [], "", []
+    try:
+        for tok in lex:
+            if not set(tok) <= set("();&|"):
+                words.append(tok)
+                continue
+            if words:
+                parts.append((op, words))
+                op, words = "", []
+            op += tok
+    except ValueError:
+        return []
+    return parts + ([(op, words)] if words else [])
+
+
+def inert_python(code):
+    """True for code made only of `pass` and bare constants."""
+    try:
+        body = ast.parse(code).body
+    except (SyntaxError, ValueError):
+        return False
+    return all(isinstance(node, ast.Pass)
+               or (isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant))
+               for node in body)
+
+
+def is_inert(words):
+    """True when this one simple command passes whatever the project contains."""
+    name = words[0].replace("\\", "/").rsplit("/", 1)[-1].lower()
+    name = name[:-4] if name.endswith(".exe") else name
+    args = words[1:]
+    if name in ("true", ":", "echo", "printf"):
+        return True
+    if name == "exit":
+        return args == ["0"]
+    if name in ("test", "["):
+        args = args[:-1] if args[-1:] == ["]"] else args
+        return len(args) == 3 and args[1] in ("=", "==", "-eq") and args[0] == args[2]
+    if len(args) == 2 and args[0] == "-c" and name in ("sh", "bash"):
+        inner = shell_parts(args[1])
+        return bool(inner) and all(is_inert(w) for _, w in inner)
+    if len(args) >= 2 and args[-2] == "-c" and re.fullmatch(r"py|python[\d.]*", name):
+        return inert_python(args[-1])
+    if len(args) == 2 and args[0] == "-e" and name == "node":
+        return args[1].strip(" ;") in ("", "0", "1", "true")
+    return False
+
+
+def inert_reason(cmd):
+    parts = shell_parts(cmd)
+    if not parts:
+        return ""
+    if all(is_inert(words) for _, words in parts):
+        return "it passes no matter what the code does"
+    last_op, last = parts[-1]
+    if any("||" in op and is_inert(w) for op, w in parts) or (";" in last_op and is_inert(last)):
+        return "a command that always passes decides the exit status, so a failure would be hidden"
+    return ""
+
+
 def noop_reason(cmd):
     """Why `cmd` cannot serve as evidence (it would pass whatever the code does), or ''."""
     c = cmd.strip()
@@ -264,10 +328,7 @@ def noop_reason(cmd):
         return f"the final `| {sink[1]}` replaces the exit status, so a failure would be hidden"
     if not c:
         return "it is empty"
-    simple = not any(op in c for op in ("&&", "||", ";", "|", "\n"))
-    if simple and (c.split()[0] in ("true", ":", "echo", "printf") or " ".join(c.split()) == "exit 0"):
-        return "it passes no matter what the code does"
-    return ""
+    return inert_reason(c)
 
 
 def attempt_records(tid, idx):
