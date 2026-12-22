@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-22
+
 ### Fixed
 - The prompt enhancer rule is now written into the Antigravity and DeepSeek Harness pointer files, and no longer depends on the session being named `horus`.
 
