@@ -35,7 +35,11 @@ jobs:
   macos-smoke:
     # One macOS leg (3.12) covers the POSIX paths Windows skips (bash installer,
     # process groups) without multiplying the full matrix cost.
-    runs-on: macos-latest
+    # Pinned to the x64 image on purpose: `macos-latest` resolves to macOS 26 arm64,
+    # whose pool is capacity constrained and can leave the job queued until it is
+    # cancelled without ever starting ("job was not acquired by Runner").
+    runs-on: macos-26-intel
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
